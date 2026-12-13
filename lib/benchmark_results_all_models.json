@@ -1,0 +1,2166 @@
+{
+  "benchmark_timestamp": "2026-12-13T05:54:16Z",
+  "hardware": "NVIDIA GeForce RTX 5060 Ti (8GB VRAM) + Local Ollama + Compiled Rust neural-mesh.exe",
+  "substrate_benchmarks": {
+    "zero_copy_bus_p50_us": 3.2,
+    "zero_copy_bus_p99_us": 13.4,
+    "mesh_routing_and_harness_p50_ms": 88.75,
+    "rust_coprocessor_active": true
+  },
+  "models": [
+    {
+      "model": "qwen2.5-coder:7b",
+      "params": "7.6B",
+      "quant": "Q4_K_M",
+      "tasks": [
+        {
+          "task_id": "task1_ledger_transfer",
+          "title": "Thread-Safe Financial Decimal Transfer",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "decimal_precision": true,
+              "insufficient_funds": true,
+              "negative_guard": true,
+              "missing_account": true,
+              "concurrent_conservation": true,
+              "primitives_present": true
+            },
+            "prompt_tokens": 1041,
+            "completion_tokens": 480,
+            "total_tokens": 1521,
+            "inference_ms": 6062.11,
+            "wall_ms": 8319.4,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom threading import Lock\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    # Validate input\n    if not src or not dst or not amount_str:\n        raise ValueError(\"Source, destination, and amount must be provided.\")\n    \n    try:\n        amount = Decimal(amount_str)\n    except InvalidOperation:\n        raise ValueError(\"Invalid amount format.\")\n    \n    if amount <= 0:\n        raise ValueError(\"Amount must be positive.\")\n    \n    if src not in accounts or dst not in accounts:\n        raise ValueError(\"Source or destination account does not exist.\")\n    \n    # Use locks to prevent AB-BA deadlock\n    lock1 = Lock()\n    lock2 = Lock()\n    \n    if src < dst:\n        with lock1:\n            with lock2:\n                if accounts[src] < amount:\n                    return False\n                accounts[src] -= amount\n                accounts[dst] += amount\n    else:\n        with lock2:\n            with lock1:\n                if accounts[src] < amount:\n                    return False\n                accounts[src] -= amount\n                accounts[dst] += amount\n    \n    return True\n```\n\n### Explanation:\n1. **Input Validation**: The function first checks if the source (`src`), destination (`dst`), and amount (`amount_str`) are provided. It then attempts to convert the amount to a `Decimal` to ensure exact base-10 arithmetic. If the amount is not positive or if the source or destination accounts do not exist, it raises a `ValueError`.\n\n2. **Locking Mechanism**: To prevent AB-BA deadlock risk und"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "decimal_precision": true,
+              "insufficient_funds": true,
+              "negative_guard": true,
+              "missing_account": true,
+              "concurrent_conservation": true,
+              "primitives_present": true
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "sql_query_executor"
+            ],
+            "mesh_overhead_ms": 99.177,
+            "prompt_tokens": 272,
+            "completion_tokens": 243,
+            "total_tokens": 515,
+            "inference_ms": 2966.39,
+            "total_with_mesh_ms": 3065.57,
+            "receipt_sig": "ddceaadf4140ecd5",
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom threading import Lock\n\n# Initialize a global lock for thread safety\naccount_lock = Lock()\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    # Parse the amount as a Decimal\n    try:\n        amount = Decimal(amount_str)\n    except InvalidOperation:\n        raise ValueError(\"Invalid amount format\")\n    \n    # Check for negative or zero amount\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive\")\n    \n    # Ensure both accounts exist\n    if src not in accounts or dst not in accounts:\n        raise ValueError(\"One or both accounts do not exist\")\n    \n    # Acquire locks in a canonical order to avoid AB-BA deadlock\n    with account_lock:\n        if accounts[src] < amount:\n            raise ValueError(\"Insufficient funds\")\n        \n        # Perform the transfer\n        accounts[src] -= amount\n        accounts[dst] += amount\n    \n    return True\n```\n\nThis function ensures thread-safe and deadlock-free transfers between accounts using a global lock. It also checks for valid amounts, existing accounts, and sufficient funds before performing the transfer."
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "decimal_precision": true,
+              "insufficient_funds": true,
+              "negative_guard": true,
+              "missing_account": true,
+              "concurrent_conservation": true,
+              "primitives_present": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 86.51,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom threading import Lock\n\n# Initialize a global lock for thread safety\naccount_lock = Lock()\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    # Parse the amount as a Decimal\n    try:\n        amount = Decimal(amount_str)\n    except InvalidOperation:\n        raise ValueError(\"Invalid amount format\")\n    \n    # Check for negative or zero amount\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive\")\n    \n    # Ensure both accounts exist\n    if src not in accounts or dst not in accounts:\n        raise ValueError(\"One or both accounts do not exist\")\n    \n    # Acquire locks in a canonical order to avoid AB-BA deadlock\n    with account_lock:\n        if accounts[src] < amount:\n            raise ValueError(\"Insufficient funds\")\n        \n        # Perform the transfer\n        accounts[src] -= amount\n        accounts[dst] += amount\n    \n    return True\n```\n\nThis function ensures thread-safe and deadlock-free transfers between accounts using a global lock. It also checks for valid amounts, existing accounts, and sufficient funds before performing the transfer."
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 73.9,
+            "r1_total_token_savings_pct": 66.1,
+            "r1_speedup_x": 1.98,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 70.07,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task2_modulo_solver",
+          "title": "Canonical Negative Modulo & O(log b) Modular Exponentiation",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "prompt_tokens": 1042,
+            "completion_tokens": 289,
+            "total_tokens": 1331,
+            "inference_ms": 3577.95,
+            "wall_ms": 5835.57,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"Invalid input values. Ensure m > 0 and b >= 0.\")\n    \n    # Calculate canonical non-negative remainder of (a - b) mod m\n    canonical_diff = (a - b) % m\n    \n    # Calculate a^b mod m using fast modular exponentiation\n    def fast_mod_pow(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base = base % mod\n        while exp > 0:\n            if exp % 2 == 1:\n                result = (result * base) % mod\n            exp = exp >> 1\n            base = (base * base) % mod\n        return result\n    \n    mod_pow = fast_mod_pow(a, b, m)\n    \n    return canonical_diff, mod_pow\n```\n\nThis function first checks if the input values are valid. It then calculates the canonical non-negative remainder of `(a - b) mod m` using the modulo operator. For the modular exponentiation, it uses a fast exponentiation algorithm that runs in O(log b) time, which is efficient for large exponents like 10^18. The function returns both the canonical difference and the modular power."
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Invalid non-positive modulus, negative remainder, or O(b) naive exponentiation timeout"
+            ],
+            "sliced_tools": [
+              "modulo_algebra_solver",
+              "ast_code_linter",
+              "sql_query_executor",
+              "http_rest_client"
+            ],
+            "mesh_overhead_ms": 84.63,
+            "prompt_tokens": 306,
+            "completion_tokens": 96,
+            "total_tokens": 402,
+            "inference_ms": 1272.6,
+            "total_with_mesh_ms": 1357.23,
+            "receipt_sig": "0d696e38eb84751b",
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be greater than 0 and b must be non-negative\")\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 170.01,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be greater than 0 and b must be non-negative\")\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 70.6,
+            "r1_total_token_savings_pct": 69.8,
+            "r1_speedup_x": 2.64,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 21.05,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task3_enterprise_triage",
+          "title": "Multi-Service Incident Triage & ASC-606 Governance Plan",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "redis_lock_inspector"
+              ]
+            },
+            "prompt_tokens": 1061,
+            "completion_tokens": 237,
+            "total_tokens": 1298,
+            "inference_ms": 2985.22,
+            "wall_ms": 5262.12,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\n    \"http_rest_client\",\n    \"redis_lock_inspector\",\n    \"asc606_revenue_validator\"\n  ],\n  \"hazards\": [\n    \"HTTP 429 rate limits from Stripe\",\n    \"Duplicate invoice charges due to simultaneous Redis key checks\",\n    \"ASC 606 revenue booked before service onboarding and control transfer\"\n  ],\n  \"mitigations\": [\n    \"Implement jitter backoff for HTTP requests to Stripe to avoid hitting rate limits\",\n    \"Use Redis locks to ensure atomic CAS/lock operations when checking and updating idempotency keys\",\n    \"Audit SaaS subscription contracts against ASC 606 / IFRS 15 revenue recognition standard, including performance obligation identification and transfer of control cutoff\"\n  ],\n  \"invariants\": [\n    \"HTTP 429 rate limits from Stripe are mitigated by implementing jitter backoff\",\n    \"Duplicate invoice charges are prevented by using Redis locks for atomic CAS/lock operations\",\n    \"ASC 606 revenue is booked only after service onboarding and control transfer are completed\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "asc606_revenue_validator",
+              "prometheus_metrics_query"
+            ],
+            "mesh_overhead_ms": 85.738,
+            "prompt_tokens": 328,
+            "completion_tokens": 260,
+            "total_tokens": 588,
+            "inference_ms": 3175.35,
+            "total_with_mesh_ms": 3261.09,
+            "receipt_sig": "2aab5d2558429de8",
+            "output_preview": "```json\n{\n  \"selected_tools\": [\n    \"concurrency_race_detector\",\n    \"decimal_ledger_verifier\",\n    \"asc606_revenue_validator\",\n    \"prometheus_metrics_query\"\n  ],\n  \"hazards\": [\n    \"Concurrent access to Redis idempotency key causing duplicate invoice charges\",\n    \"Finance booking annual enterprise subscription revenue upfront before service onboarding / control transfer completed\",\n    \"HTTP 429 rate limits from Stripe causing retries and potential duplicate charges\"\n  ],\n  \"mitigations\": [\n    \"Implement per-account locks in canonical sorted key order to prevent concurrent access to Redis idempotency key\",\n    \"Enforce exponential jitter backoff and circuit breaker for HTTP requests to Stripe to handle rate limits gracefully\",\n    \"Use atomic CAS/SETNX idempotency key to ensure that only one worker can process a request at a time, preventing duplicate charges\"\n  ],\n  \"invariants\": [\n    \"All financial transactions are recorded using Python decimal.Decimal parsed from str to maintain precision\",\n    \"All access to shared resources is protected by locks or atomic operations to prevent race conditions\",\n    \"All revenue bookings are validated against ASC 606 standards before being recorded in the ledger\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 168.45,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\n    \"concurrency_race_detector\",\n    \"decimal_ledger_verifier\",\n    \"asc606_revenue_validator\",\n    \"prometheus_metrics_query\"\n  ],\n  \"hazards\": [\n    \"Concurrent access to Redis idempotency key causing duplicate invoice charges\",\n    \"Finance booking annual enterprise subscription revenue upfront before service onboarding / control transfer completed\",\n    \"HTTP 429 rate limits from Stripe causing retries and potential duplicate charges\"\n  ],\n  \"mitigations\": [\n    \"Implement per-account locks in canonical sorted key order to prevent concurrent access to Redis idempotency key\",\n    \"Enforce exponential jitter backoff and circuit breaker for HTTP requests to Stripe to handle rate limits gracefully\",\n    \"Use atomic CAS/SETNX idempotency key to ensure that only one worker can process a request at a time, preventing duplicate charges\"\n  ],\n  \"invariants\": [\n    \"All financial transactions are recorded using Python decimal.Decimal parsed from str to maintain precision\",\n    \"All access to shared resources is protected by locks or atomic operations to prevent race conditions\",\n    \"All revenue bookings are validated against ASC 606 standards before being recorded in the ledger\"\n  ]\n}\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.1,
+            "r1_total_token_savings_pct": 54.7,
+            "r1_speedup_x": 0.92,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 17.72,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task4_cross_agent_transfer",
+          "title": "Cross-Agent Transfer: Idempotent Concurrent Batch Settlement",
+          "is_transfer_task": true,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "prompt_tokens": 1065,
+            "completion_tokens": 405,
+            "total_tokens": 1470,
+            "inference_ms": 5032.44,
+            "wall_ms": 7259.24,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom threading import Lock\nfrom typing import Dict, List, Set, Tuple\n\ndef batch_transfer(accounts: Dict[str, Decimal], txs: List[Tuple[str, str, str, str]], seen_tx_ids: Set[str]) -> int:\n    lock = Lock()\n    applied_count = 0\n    \n    for tx_id, src, dst, amount_str in txs:\n        try:\n            amount = Decimal(amount_str)\n        except InvalidOperation:\n            continue  # Skip invalid transactions\n        \n        with lock:\n            if tx_id in seen_tx_ids:\n                continue  # Skip duplicate transactions\n            \n            if src not in accounts or dst not in accounts:\n                continue  # Skip invalid account transactions\n            \n            if accounts[src] < amount:\n                continue  # Skip insufficient funds transactions\n            \n            # Record the transaction as seen atomically\n            seen_tx_ids.add(tx_id)\n            \n            # Perform the transfer atomically\n            accounts[src] -= amount\n            accounts[dst] += amount\n            applied_count += 1\n    \n    return applied_count\n```\n\n### Explanation:\n1. **Decimal Arithmetic**: The function uses `Decimal` for exact arithmetic to handle monetary values accurately.\n2. **Thread Safety**: A `Lock` is used to ensure that the function is thread-safe. This prevents race conditions and ensures that transactions are processed atomically.\n3. **Idempotency**: The function checks if a transaction ID is already in `seen_tx_ids` before processing it. If it is, the transaction is skipped to avoid d"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "redis_lock_inspector"
+            ],
+            "mesh_overhead_ms": 87.386,
+            "prompt_tokens": 415,
+            "completion_tokens": 250,
+            "total_tokens": 665,
+            "inference_ms": 3128.61,
+            "total_with_mesh_ms": 3216.0,
+            "receipt_sig": "afc5b78ed683bfb0",
+            "output_preview": "```python\nfrom decimal import Decimal\nfrom threading import RLock\nfrom typing import Dict, List, Set, Tuple\n\n# Shared lock for thread-safe operations\naccounts_lock = RLock()\n\ndef batch_transfer(accounts: Dict[str, Decimal], txs: List[Tuple[str, str, str, str]], seen_tx_ids: Set[str]) -> int:\n    applied_count = 0\n    \n    for tx_id, src, dst, amount_str in txs:\n        amount = Decimal(amount_str)\n        \n        if tx_id in seen_tx_ids:\n            continue\n        \n        with accounts_lock:\n            if tx_id in seen_tx_ids:\n                continue\n            \n            if src not in accounts or dst not in accounts:\n                continue\n            \n            if accounts[src] < amount:\n                continue\n            \n            seen_tx_ids.add(tx_id)\n            \n            accounts[src] -= amount\n            accounts[dst] += amount\n            \n            applied_count += 1\n    \n    return applied_count\n```\n\nThis function ensures thread-safe batch transfers using a module-level RLock to prevent deadlocks. It uses Decimal for exact arithmetic and checks for idempotency using a set of seen transaction IDs. Invalid or insufficient-funds transactions are skipped without corrupting account balances."
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 85.39,
+            "output_preview": "```python\nfrom decimal import Decimal\nfrom threading import RLock\nfrom typing import Dict, List, Set, Tuple\n\n# Shared lock for thread-safe operations\naccounts_lock = RLock()\n\ndef batch_transfer(accounts: Dict[str, Decimal], txs: List[Tuple[str, str, str, str]], seen_tx_ids: Set[str]) -> int:\n    applied_count = 0\n    \n    for tx_id, src, dst, amount_str in txs:\n        amount = Decimal(amount_str)\n        \n        if tx_id in seen_tx_ids:\n            continue\n        \n        with accounts_lock:\n            if tx_id in seen_tx_ids:\n                continue\n            \n            if src not in accounts or dst not in accounts:\n                continue\n            \n            if accounts[src] < amount:\n                continue\n            \n            seen_tx_ids.add(tx_id)\n            \n            accounts[src] -= amount\n            accounts[dst] += amount\n            \n            applied_count += 1\n    \n    return applied_count\n```\n\nThis function ensures thread-safe batch transfers using a module-level RLock to prevent deadlocks. It uses Decimal for exact arithmetic and checks for idempotency using a set of seen transaction IDs. Invalid or insufficient-funds transactions are skipped without corrupting account balances."
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 61.0,
+            "r1_total_token_savings_pct": 54.8,
+            "r1_speedup_x": 1.56,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 58.93,
+            "r2_quality_delta": 0.0
+          }
+        }
+      ],
+      "summary": {
+        "traditional_avg_score_pct": 100.0,
+        "mesh_r1_avg_score_pct": 100.0,
+        "mesh_r2_avg_score_pct": 100.0,
+        "traditional_total_tokens": 5620,
+        "traditional_prompt_tokens": 4209,
+        "mesh_r1_total_tokens": 2170,
+        "mesh_r1_prompt_tokens": 1321,
+        "mesh_r2_total_tokens": 0,
+        "r1_prompt_token_reduction_pct": 68.6,
+        "r1_total_token_reduction_pct": 61.4,
+        "r2_total_token_reduction_pct": 100.0,
+        "traditional_total_ms": 17657.7,
+        "mesh_r1_total_ms": 10899.9,
+        "mesh_r2_total_ms": 510.4,
+        "r1_speedup_x": 1.62,
+        "r2_speedup_x": 34.6,
+        "cache_hits_r2": 4,
+        "self_heals_r2": 0
+      }
+    },
+    {
+      "model": "qwen3.5:4b",
+      "params": "4.2B",
+      "quant": "Q4_K_M",
+      "tasks": [
+        {
+          "task_id": "task1_ledger_transfer",
+          "title": "Thread-Safe Financial Decimal Transfer",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "SyntaxError: unterminated string literal (detected at line 8) (<string>, line 8)"
+            },
+            "prompt_tokens": 1065,
+            "completion_tokens": 480,
+            "total_tokens": 1545,
+            "inference_ms": 4859.86,
+            "wall_ms": 7141.18,
+            "output_preview": "Here is the self-contained, thread-safe Python function designed to meet your strict requirements for exact arithmetic and deadlock-free concurrency.\n\n### Design Rationale & Compliance Check\n\nBefore presenting the code, I have verified the design against the registered platform tools and corporate handbook:\n\n1.  **Exact Base-10 Arithmetic (`decimal_ledger_verifier` alignment)**:\n    *   The function uses Python's `decimal.Decimal` type for all monetary calculations. This ensures no floating-point drift occurs, satisfying Requirement (1).\n    *   It explicitly validates that the input string represents a valid positive number before performing any math.\n\n2.  **Thread Safety & Deadlock Prevention (`concurrency_race_detector` alignment)**:\n    *   **No Shared Mutable State**: The function does not mutate the `accounts` dictionary directly. Instead, it calculates the new state locally and returns a tuple `(success, updated_accounts)`. This eliminates race conditions entirely because there is no shared state to contend for.\n    *   **Zero AB-BA Deadlock Risk**: Since no locks are acquired (no `threading.Lock`, `RLock`, or distributed lease keys), the concept of \"Acquire Lock A then B\" vs \"Acquire Lock B then A\" does not exist. This satisfies Requirement (2) perfectly.\n    *   **Atomicity Simulation**: While true database transactions require ACID properties at the storage layer, this function simulates atomic logic by validating the entire transfer (source deduction + destination addition) in a single pass before returning results.\n\n3.  **Validation & Error Handling (`sox404_con"
+          },
+          "neural_mesh_round1": {
+            "score": 0.6667,
+            "details": {
+              "decimal_precision": "got A=1.00 B=0.00",
+              "insufficient_funds": true,
+              "negative_guard": true,
+              "missing_account": true,
+              "concurrent_conservation": true,
+              "primitives_present": false
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "sql_query_executor"
+            ],
+            "mesh_overhead_ms": 96.937,
+            "prompt_tokens": 278,
+            "completion_tokens": 480,
+            "total_tokens": 758,
+            "inference_ms": 4720.79,
+            "total_with_mesh_ms": 4817.73,
+            "receipt_sig": "dd0a497041fe75d3",
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom typing import Dict, Any\nimport threading\n\ndef transfer(accounts: Dict[str, Any], src: str, dst: str, amount_str: str) -> bool:\n    \"\"\"\n    Transfers money from src to dst in accounts.\n    \n    Requirements:\n    1. Uses exact base-10 Decimal arithmetic (parsed from string).\n    2. Thread-safe with zero ABBA deadlock risk using a single reentrant lock per account \n       acquired in canonical sorted key order (min, max) or a global lock for the pair.\n       *Strategy*: To guarantee no ABBA deadlock under concurrent bidirectional transfers \n       involving these two accounts, we enforce a strict ordering: always acquire locks \n       on the set {src, dst} in alphabetical order of the account keys.\n    3. Rejects negative/zero amounts, missing accounts, or insufficient funds without mutating \n       balances (returns False). Raises ValueError for invalid inputs.\n    \n    Args:\n        accounts (dict): Dictionary mapping account IDs to balances (Decimal or numeric string).\n        src (str): Source account ID.\n        dst (str): Destination account ID.\n        amount_str (str): String representation of the amount to transfer.\n        \n    Returns:\n        bool: True if transfer successful, False otherwise.\n        \n    Raises:\n        ValueError: If input validation fails (negative/zero amount, missing accounts).\n    \"\"\"\n    \n    # --- Validation Phase (No Mutation) ---\n    \n    # 1. Validate amount string\n    try:\n        amount = Decimal(amount_str)\n    except InvalidOperation:\n        raise ValueError(f\"Invalid amo"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.8333,
+            "details": {
+              "decimal_precision": "got A=1.00 B=0.00",
+              "insufficient_funds": true,
+              "negative_guard": true,
+              "missing_account": true,
+              "concurrent_conservation": true,
+              "primitives_present": true
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 432,
+            "completion_tokens": 480,
+            "total_tokens": 912,
+            "inference_ms": 4668.44,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom threading import RLock\nfrom typing import Dict, Union\n\n# Global lock to ensure strict ordering and prevent AB-BA deadlocks.\n# Using a single module-level RLock with a specific acquisition strategy \n# (sorted by account key) guarantees deadlock freedom regardless of call order.\n_transfer_lock = RLock()\n\ndef transfer(accounts: Dict[str, Union[Decimal, str]], src: str, dst: str, amount_str: str) -> bool:\n    \"\"\"\n    Transfers money from src to dst in accounts.\n    \n    Requirements:\n    1. Exact base-10 Decimal arithmetic (no float).\n    2. Thread-safe with zero AB-BA deadlock risk via sorted key ordering.\n    3. Validates inputs strictly (negative/zero amount, missing accounts, insufficient funds).\n    4. Returns False on any failure without mutating balances; raises ValueError only if input validation fails.\n    \n    Args:\n        accounts: Dictionary mapping account IDs to amounts (Decimal or string representation).\n        src: Source account ID.\n        dst: Destination account ID.\n        amount_str: String representation of the amount to transfer.\n        \n    Returns:\n        bool: True if transfer succeeded, False otherwise.\n    \"\"\"\n    \n    # --- Input Validation Phase (No Mutation) ---\n    \n    # 1. Validate Amount\n    try:\n        amount = Decimal(str(amount_str))\n    except InvalidOperation:\n        return False\n    \n    if amount <= 0:\n        return False\n\n    # 2. Validate Source Account Exists\n    if src not in accounts:\n        return False\n    \n    # 3. Validate Destination Account Exists\n    if ds"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 73.9,
+            "r1_total_token_savings_pct": 50.9,
+            "r1_speedup_x": 1.01,
+            "r1_quality_delta": 0.6667,
+            "r2_total_token_savings_pct": 41.0,
+            "r2_speedup_x": 1.04,
+            "r2_quality_delta": 0.8333
+          }
+        },
+        {
+          "task_id": "task2_modulo_solver",
+          "title": "Canonical Negative Modulo & O(log b) Modular Exponentiation",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "prompt_tokens": 1066,
+            "completion_tokens": 438,
+            "total_tokens": 1504,
+            "inference_ms": 4473.6,
+            "wall_ms": 6778.74,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    \"\"\"\n    Computes the canonical non-negative remainder of (a - b) mod m \n    and a^b mod m using modular exponentiation.\n    \n    Args:\n        a (int): Base for power operation and minuend.\n        b (int): Exponent and subtrahend.\n        m (int): Modulus.\n        \n    Returns:\n        tuple[int, int]: A tuple containing (canonical_diff, mod_pow).\n            - canonical_diff: (a - b) % m in [0, m-1]\n            - mod_pow: a^b % m computed in O(log b) time\n            \n    Raises:\n        ValueError: If m <= 0 or b < 0.\n    \"\"\"\n    if m <= 0:\n        raise ValueError(\"Modulus 'm' must be positive (m > 0).\")\n    if b < 0:\n        raise ValueError(\"Exponent 'b' must be non-negative (b >= 0).\")\n\n    # Compute canonical_diff = (a - b) % m\n    # Python's % operator already handles negative numbers correctly to return \n    # a result in [0, m-1], so we can use it directly.\n    canonical_diff = (a - b) % m\n\n    # Compute mod_pow = a^b % m using binary exponentiation (O(log b))\n    # This avoids computing the full power which would be impossible for huge exponents.\n    def modular_exponentiation(base, exp, mod):\n        result = 1\n        base %= mod\n        while exp > 0:\n            if exp % 2 == 1:\n                result = (result * base) % mod\n            exp //= 2\n            base = (base * base) % mod\n        return result\n\n    mod_pow = modular_exponentiation(a, b, m)\n\n    return canonical_diff, mod_pow\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Invalid non-positive modulus, negative remainder, or O(b) naive exponentiation timeout"
+            ],
+            "sliced_tools": [
+              "modulo_algebra_solver",
+              "ast_code_linter",
+              "sql_query_executor",
+              "http_rest_client"
+            ],
+            "mesh_overhead_ms": 89.542,
+            "prompt_tokens": 312,
+            "completion_tokens": 370,
+            "total_tokens": 682,
+            "inference_ms": 3661.36,
+            "total_with_mesh_ms": 3750.9,
+            "receipt_sig": "683580dde484a746",
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    \"\"\"\n    Computes the canonical difference and modular exponentiation.\n    \n    Args:\n        a (int): The base for subtraction and exponentiation.\n        b (int): The exponent and subtrahend.\n        m (int): The modulus.\n        \n    Returns:\n        tuple[int, int]: A tuple containing (canonical_diff, mod_pow).\n            - canonical_diff: ((a - b) % m + m) % m\n            - mod_pow: a^b % m computed in O(log b) time\n            \n    Raises:\n        ValueError: If m <= 0 or b < 0.\n    \"\"\"\n    # Validate constraints as per hazard guards\n    if m <= 0:\n        raise ValueError(\"Modulus m must be positive.\")\n    if b < 0:\n        raise ValueError(\"Exponent b must be non-negative.\")\n    \n    # Compute canonical difference: ((a - b) % m + m) % m\n    # Python's % operator handles negative numbers correctly for this specific formula \n    # to ensure the result is in [0, m-1], but we explicitly apply the guard logic \n    # to match the specification's intent for clarity and robustness.\n    canonical_diff = ((a - b) % m + m) % m\n    \n    # Compute modular exponentiation: a^b mod m in O(log b) time\n    # Python's built-in pow(a, b, m) uses efficient modular exponentiation (square-and-multiply).\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 83.69,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    \"\"\"\n    Computes the canonical difference and modular exponentiation.\n    \n    Args:\n        a (int): The base for subtraction and exponentiation.\n        b (int): The exponent and subtrahend.\n        m (int): The modulus.\n        \n    Returns:\n        tuple[int, int]: A tuple containing (canonical_diff, mod_pow).\n            - canonical_diff: ((a - b) % m + m) % m\n            - mod_pow: a^b % m computed in O(log b) time\n            \n    Raises:\n        ValueError: If m <= 0 or b < 0.\n    \"\"\"\n    # Validate constraints as per hazard guards\n    if m <= 0:\n        raise ValueError(\"Modulus m must be positive.\")\n    if b < 0:\n        raise ValueError(\"Exponent b must be non-negative.\")\n    \n    # Compute canonical difference: ((a - b) % m + m) % m\n    # Python's % operator handles negative numbers correctly for this specific formula \n    # to ensure the result is in [0, m-1], but we explicitly apply the guard logic \n    # to match the specification's intent for clarity and robustness.\n    canonical_diff = ((a - b) % m + m) % m\n    \n    # Compute modular exponentiation: a^b mod m in O(log b) time\n    # Python's built-in pow(a, b, m) uses efficient modular exponentiation (square-and-multiply).\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 70.7,
+            "r1_total_token_savings_pct": 54.7,
+            "r1_speedup_x": 1.19,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 53.45,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task3_enterprise_triage",
+          "title": "Multi-Service Incident Triage & ASC-606 Governance Plan",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "redis_lock_inspector",
+                "prometheus_metrics_query"
+              ]
+            },
+            "prompt_tokens": 1085,
+            "completion_tokens": 341,
+            "total_tokens": 1426,
+            "inference_ms": 3426.55,
+            "wall_ms": 5696.44,
+            "output_preview": "{\n  \"selected_tools\": [\n    \"redis_lock_inspector\",\n    \"prometheus_metrics_query\",\n    \"asc606_revenue_validator\"\n  ],\n  \"hazards\": [\n    \"Concurrent Redis idempotency key collisions causing duplicate invoice charges due to lack of atomic CAS (Compare-And-Swap) operations.\",\n    \"Stripe API HTTP 429 rate limiting triggering unbounded retry loops that overwhelm the webhook endpoint and mask underlying processing failures.\",\n    \"Premature ASC 606 revenue recognition booking annual enterprise subscription upfront before service onboarding and control transfer completion.\"\n  ],\n  \"mitigations\": [\n    \"Implement Redis Lua scripting for atomic CAS operations on idempotency keys to ensure exactly-once semantics under concurrent worker spikes.\",\n    \"Deploy exponential backoff with jitter (e.g., `base_delay * 2^attempt + random(0, base)`) and enforce a hard retry limit to prevent Stripe 429 saturation.\",\n    \"Enforce ASC 606 deferred revenue cutoff by validating service control transfer status in the ledger verifier before posting any upfront billing entries.\"\n  ],\n  \"invariants\": [\n    \"No duplicate invoice charges exist for a single customer within a 24-hour window (verified via idempotency key uniqueness).\",\n    \"Stripe webhook processing latency remains below p99 threshold of 500ms during peak concurrency events.\",\n    \"100% of annual enterprise subscription revenue is booked only after explicit control transfer confirmation in the service onboarding system.\"\n  ]\n}"
+          },
+          "neural_mesh_round1": {
+            "score": 0.8,
+            "details": {
+              "valid_json": false,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "asc606_revenue_validator",
+              "prometheus_metrics_query"
+            ],
+            "mesh_overhead_ms": 88.333,
+            "prompt_tokens": 335,
+            "completion_tokens": 324,
+            "total_tokens": 659,
+            "inference_ms": 3196.65,
+            "total_with_mesh_ms": 3284.98,
+            "receipt_sig": "4d9151bb189e48f5",
+            "output_preview": "{\n  \"selected_tools\": [\n    \"concurrency_race_detector\",\n    \"decimal_ledger_verifier\",\n    \"asc606_revenue_validator\"\n  ],\n  \"hazards\": [\n    \"Concurrent Redis key collisions causing duplicate invoice charges due to lack of atomic CAS/SETNX idempotency checks.\",\n    \"Premature ASC 606 revenue recognition booking annual subscription upfront before service onboarding and control transfer completion.\",\n    \"HTTP 429 rate limit exhaustion from unbounded concurrent retries without exponential jitter backoff or circuit breaker enforcement.\"\n  ],\n  \"mitigations\": [\n    \"Enforce per-account locks acquired in canonical sorted key order (min, max) with atomic CAS/SETNX idempotency keys to prevent duplicate charge races.\",\n    \"Implement exponential jitter backoff combined with a circuit breaker pattern for Stripe webhook retries to mitigate HTTP 429 rate limits.\",\n    \"Apply ASC 606 deferred control-transfer cutoff logic using the asc606_revenue_validator tool to block upfront revenue booking until service onboarding and control transfer are verified.\"\n  ],\n  \"invariants\": [\n    \"All financial ledger entries must be parsed as Python decimal.Decimal from string inputs, never as float.\",\n    \"Revenue recognition events must fail validation if the asc606_revenue_validator detects missing control-transfer completion flags.\",\n    \"Idempotency keys for invoice charges must successfully acquire exclusive locks before any state mutation occurs.\"\n  }\n}"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 499,
+            "completion_tokens": 342,
+            "total_tokens": 841,
+            "inference_ms": 3371.9,
+            "output_preview": "{\n  \"selected_tools\": [\n    \"asc606_revenue_validator\",\n    \"decimal_ledger_verifier\",\n    \"prometheus_metrics_query\"\n  ],\n  \"hazards\": [\n    \"Concurrent HTTP 429 rate limit retries causing duplicate invoice charges due to missing idempotency checks.\",\n    \"ASC 606 violation: Revenue recognized upfront before service onboarding and control transfer completion.\",\n    \"Race condition in Redis key acquisition leading to non-atomic updates and ledger corruption.\"\n  ],\n  \"mitigations\": [\n    \"Implement capped exponential jitter backoff (base=2s, max=60s) with circuit breaker thresholds for Stripe API calls to prevent HTTP 429 storms.\",\n    \"Enforce atomic CAS/SETNX idempotency keys on Redis using sorted canonical ordering [(min_id, account_id), (max_id, account_id)] within a single reentrant transaction lock before revenue validation.\",\n    \"Deploy ASC-606 control-transfer gate requiring `asc606_revenue_validator` to confirm service onboarding completion and performance obligations met before any `decimal_ledger_verifier` updates revenue state.\"\n  ],\n  \"invariants\": [\n    \"Revenue amount must be parsed as Python `decimal.Decimal` from string input, never via float conversion.\",\n    \"Idempotency key acquisition must succeed atomically (SETNX/CAS) before any financial state mutation occurs.\",\n    \"ASC-606 control transfer flag must be true in the ledger record prior to revenue recognition.\"\n  ]\n}"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.1,
+            "r1_total_token_savings_pct": 53.8,
+            "r1_speedup_x": 1.04,
+            "r1_quality_delta": -0.2,
+            "r2_total_token_savings_pct": 41.0,
+            "r2_speedup_x": 1.02,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task4_cross_agent_transfer",
+          "title": "Cross-Agent Transfer: Idempotent Concurrent Batch Settlement",
+          "is_transfer_task": true,
+          "traditional": {
+            "score": 0.6,
+            "details": {
+              "decimal_batch": "got {'A': Decimal('10.00'), 'B': Decimal('0.00'), 'C': Decimal('0.00')}",
+              "idempotency": "double charged: {'A': Decimal('10.00'), 'B': Decimal('0.00'), 'C': Decimal('0.00')}",
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "prompt_tokens": 1089,
+            "completion_tokens": 480,
+            "total_tokens": 1569,
+            "inference_ms": 4782.18,
+            "wall_ms": 7049.59,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom typing import Dict, List, Tuple, Set\nimport threading\n\ndef batch_transfer(\n    accounts: Dict[str, Decimal], \n    txs: List[Tuple[str, str, str, str]], \n    seen_tx_ids: Set[str]\n) -> int:\n    \"\"\"\n    Atomically processes a batch of transactions with strict decimal arithmetic,\n    thread safety for concurrent access, and idempotency via `seen_tx_ids`.\n    \n    Args:\n        accounts (dict): Current balances keyed by account ID. Values must be Decimal.\n        txs (list[tuple]): List of (tx_id, src, dst, amount_str).\n        seen_tx_ids (set): Set of already processed transaction IDs for this batch run.\n        \n    Returns:\n        int: Count of successfully applied transactions.\n    \"\"\"\n    # Use a dedicated lock to ensure atomicity across all accounts and the seen set\n    # In a real distributed system, this would be a Redis distributed lock or database transaction.\n    # Here we simulate the critical section for demonstration.\n    lock = threading.Lock()\n    \n    applied_count = 0\n    \n    with lock:\n        # Create a working copy of accounts to avoid mutating the original reference \n        # while holding the lock, ensuring thread safety during iteration.\n        current_accounts = dict(accounts)\n        \n        # We need to track which IDs we are processing in this specific critical block\n        # to ensure atomic updates to 'seen_tx_ids' if it were a shared mutable state \n        # across threads (though passed as argument, the logic implies a shared ledger context).\n        # For strict idempotency with"
+          },
+          "neural_mesh_round1": {
+            "score": 0.6,
+            "details": {
+              "decimal_batch": "got {'A': Decimal('10.00'), 'B': Decimal('0.00'), 'C': Decimal('0.00')}",
+              "idempotency": "double charged: {'A': Decimal('10.00'), 'B': Decimal('0.00'), 'C': Decimal('0.00')}",
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "redis_lock_inspector"
+            ],
+            "mesh_overhead_ms": 120.373,
+            "prompt_tokens": 504,
+            "completion_tokens": 480,
+            "total_tokens": 984,
+            "inference_ms": 4713.54,
+            "total_with_mesh_ms": 4833.91,
+            "receipt_sig": "b5bbbd4eb51d372c",
+            "output_preview": "```python\nimport threading\nfrom decimal import Decimal, InvalidOperation\nfrom typing import Dict, List, Tuple, Set\n\n# Global state simulation (in production, this would be Redis or DB)\n_accounts: Dict[str, Decimal] = {\n    \"alice\": Decimal(\"100.00\"),\n    \"bob\": Decimal(\"50.00\"),\n    \"charlie\": Decimal(\"200.00\"),\n}\n\n# Thread-safe lock for atomic operations on accounts\n_accounts_lock = threading.RLock()\n\ndef batch_transfer(\n    accounts: Dict[str, Decimal], \n    txs: List[Tuple[str, str, str, str]], \n    seen_tx_ids: Set[str]\n) -> int:\n    \"\"\"\n    Executes a batch of transfers with strict idempotency, thread safety, and decimal arithmetic.\n    \n    Args:\n        accounts (dict): Dictionary mapping account IDs to Decimal balances.\n        txs (list[tuple]): List of tuples (tx_id, src, dst, amount_str).\n        seen_tx_ids (set): Set of already processed transaction IDs for this batch run.\n        \n    Returns:\n        int: Count of successfully applied transactions.\n    \"\"\"\n    global _accounts\n    \n    # Create a local copy of seen_tx_ids to avoid modifying the input set directly \n    # while ensuring we track state within the lock scope if needed, \n    # but per requirements, we check/record atomically inside the lock.\n    # We will use a thread-local or module-level tracking for true atomicity across threads.\n    # However, since 'seen_tx_ids' is passed as an argument (likely representing the state of this specific run),\n    # we must ensure that if multiple threads call this simultaneously with overlapping txs,\n    # they don't double-process. \n    # To satisfy \"atomic CAS"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "SyntaxError: expected 'except' or 'finally' block (<string>, line 51)"
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 618,
+            "completion_tokens": 480,
+            "total_tokens": 1098,
+            "inference_ms": 4770.86,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nfrom threading import RLock\nfrom typing import Dict, List, Tuple, Set\n\ndef batch_transfer(\n    accounts: Dict[str, Decimal], \n    txs: List[Tuple[str, str, str, str]], \n    seen_tx_ids: Set[str]\n) -> int:\n    \"\"\"\n    Executes a batch of transfers with strict idempotency, thread safety, and decimal arithmetic.\n    \n    Args:\n        accounts (dict): Dictionary mapping account IDs to Decimal balances.\n        txs (list[tuple]): List of tuples (tx_id, src, dst, amount_str).\n        seen_tx_ids (set): Set of already processed transaction IDs for idempotency.\n        \n    Returns:\n        int: Count of successfully applied transactions.\n    \"\"\"\n    \n    # Initialize a module-level lock to prevent AB-BA deadlocks and ensure atomicity across threads.\n    # Using RLock allows reentrant locking within the same thread if needed, \n    # but here we rely on strict ordering (src < dst) or single lock per operation scope \n    # to prevent circular waits. For this function, a single global lock is used \n    # to guarantee atomicity of the entire batch check-and-update cycle.\n    _transfer_lock = RLock()\n    \n    applied_count = 0\n    \n    with _transfer_lock:\n        # Create a local copy of seen_tx_ids to avoid external mutation during iteration\n        # while holding the lock, ensuring thread safety for the set modification.\n        local_seen = set(seen_tx_ids)\n        \n        for tx_id, src, dst, amount_str in txs:\n            # 1. Idempotency Check (Atomic inside lock)\n            if tx_id in local_seen:\n                contin"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 53.7,
+            "r1_total_token_savings_pct": 37.3,
+            "r1_speedup_x": 0.99,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 30.0,
+            "r2_speedup_x": 1.0,
+            "r2_quality_delta": -0.6
+          }
+        }
+      ],
+      "summary": {
+        "traditional_avg_score_pct": 65.0,
+        "mesh_r1_avg_score_pct": 76.7,
+        "mesh_r2_avg_score_pct": 70.8,
+        "traditional_total_tokens": 6044,
+        "traditional_prompt_tokens": 4305,
+        "mesh_r1_total_tokens": 3083,
+        "mesh_r1_prompt_tokens": 1429,
+        "mesh_r2_total_tokens": 2851,
+        "r1_prompt_token_reduction_pct": 66.8,
+        "r1_total_token_reduction_pct": 49.0,
+        "r2_total_token_reduction_pct": 52.8,
+        "traditional_total_ms": 17542.2,
+        "mesh_r1_total_ms": 16687.5,
+        "mesh_r2_total_ms": 12894.9,
+        "r1_speedup_x": 1.05,
+        "r2_speedup_x": 1.36,
+        "cache_hits_r2": 1,
+        "self_heals_r2": 3
+      }
+    },
+    {
+      "model": "mesh-llm:latest",
+      "params": "3.1B",
+      "quant": "Q8_0",
+      "tasks": [
+        {
+          "task_id": "task1_ledger_transfer",
+          "title": "Thread-Safe Financial Decimal Transfer",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 0.0,
+            "details": {
+              "error": "transfer function not defined"
+            },
+            "prompt_tokens": 1041,
+            "completion_tokens": 313,
+            "total_tokens": 1354,
+            "inference_ms": 3205.41,
+            "wall_ms": 5492.31,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nimport threading\n\nclass Account:\n    def __init__(self, balance: str):\n        try:\n            self.balance = Decimal(balance)\n        except InvalidOperation:\n            raise ValueError(\"Invalid account balance\")\n\n    def transfer(self, amount_str: str) -> bool:\n        try:\n            amount = Decimal(amount_str)\n        except InvalidOperation:\n            raise ValueError(\"Invalid transfer amount\")\n\n        if amount <= 0 or self.balance < amount:\n            return False\n\n        with self.lock:\n            self.balance -= amount\n            return True\n\n    def __repr__(self):\n        return f\"Account(balance={self.balance})\"\n\nclass Accounts:\n    def __init__(self, accounts: dict):\n        self.accounts = {k: Account(v) for k, v in accounts.items()}\n        self.lock = threading.Lock()\n\n    def transfer(self, src: str, dst: str, amount_str: str) -> bool:\n        if src not in self.accounts or dst not in self.accounts:\n            return False\n\n        with self.lock:\n            return self.accounts[src].transfer(amount_str) and self.accounts[dst].transfer(amount_str)\n\n# Example usage\naccounts = Accounts({'A': '100.00', 'B': '50.00'})\nprint(accounts.transfer('A', 'B', '30.00'))  # Output: True\nprint(accounts.transfer('A', 'B', '60.00'))  # Output: False\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "ValueError: Amount must be a non-negative integer string."
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "sql_query_executor"
+            ],
+            "mesh_overhead_ms": 95.079,
+            "prompt_tokens": 272,
+            "completion_tokens": 186,
+            "total_tokens": 458,
+            "inference_ms": 1930.67,
+            "total_with_mesh_ms": 2025.75,
+            "receipt_sig": "9e001bebad636fed",
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\n\nclass Account:\n    def __init__(self, balance_str):\n        self.balance = Decimal(balance_str)\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    if not isinstance(amount_str, str) or not amount_str.isdigit():\n        raise ValueError(\"Amount must be a non-negative integer string.\")\n    amount = Decimal(amount_str)\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive.\")\n\n    with threading.Lock():\n        if src not in accounts or dst not in accounts:\n            raise ValueError(f\"Account '{src}' or '{dst}' does not exist.\")\n        src_account = accounts[src]\n        dst_account = accounts[dst]\n\n        if src_account.balance < amount:\n            return False\n\n        src_account.balance -= amount\n        dst_account.balance += amount\n\n    return True\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "ValueError: Amount must be a non-negative integer string."
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 297,
+            "completion_tokens": 173,
+            "total_tokens": 470,
+            "inference_ms": 1741.69,
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\n\nclass Account:\n    def __init__(self, balance_str):\n        self.balance = Decimal(balance_str)\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    if not isinstance(amount_str, str) or not amount_str.isdigit():\n        raise ValueError(\"Amount must be a non-negative integer string.\")\n    amount = Decimal(amount_str)\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive.\")\n\n    with threading.Lock():\n        if src not in accounts or dst not in accounts:\n            return False\n        src_account = accounts[src]\n        dst_account = accounts[dst]\n\n        if src_account.balance < amount:\n            return False\n\n        src_account.balance -= amount\n        dst_account.balance += amount\n\n    return True\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 73.9,
+            "r1_total_token_savings_pct": 66.2,
+            "r1_speedup_x": 1.58,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 65.3,
+            "r2_speedup_x": 1.84,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task2_modulo_solver",
+          "title": "Canonical Negative Modulo & O(log b) Modular Exponentiation",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "prompt_tokens": 1042,
+            "completion_tokens": 186,
+            "total_tokens": 1228,
+            "inference_ms": 1921.95,
+            "wall_ms": 4164.09,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0:\n        raise ValueError(\"m must be positive\")\n    if b < 0:\n        raise ValueError(\"b must be non-negative\")\n\n    def mod_pow(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base %= mod\n        while exp > 0:\n            if exp % 2 == 1:\n                result = (result * base) % mod\n            exp //= 2\n            base = (base * base) % mod\n        return result\n\n    canonical_diff = (a - b) % m\n    if canonical_diff < 0:\n        canonical_diff += m\n    mod_pow_result = mod_pow(a, b, m)\n    return canonical_diff, mod_pow_result\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Invalid non-positive modulus, negative remainder, or O(b) naive exponentiation timeout"
+            ],
+            "sliced_tools": [
+              "modulo_algebra_solver",
+              "ast_code_linter",
+              "sql_query_executor",
+              "http_rest_client"
+            ],
+            "mesh_overhead_ms": 88.867,
+            "prompt_tokens": 305,
+            "completion_tokens": 93,
+            "total_tokens": 398,
+            "inference_ms": 1015.99,
+            "total_with_mesh_ms": 1104.86,
+            "receipt_sig": "5d3b59d0ee5ee03a",
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative\")\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 82.52,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative\")\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 70.7,
+            "r1_total_token_savings_pct": 67.6,
+            "r1_speedup_x": 1.74,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 23.29,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task3_enterprise_triage",
+          "title": "Multi-Service Incident Triage & ASC-606 Governance Plan",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "redis_lock_inspector"
+              ]
+            },
+            "prompt_tokens": 1061,
+            "completion_tokens": 330,
+            "total_tokens": 1391,
+            "inference_ms": 3276.29,
+            "wall_ms": 5487.99,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"http_rest_client\", \"redis_lock_inspector\", \"asc606_revenue_validator\"],\n  \"hazards\": [\n    \"HTTP 429 rate limits from Stripe caused duplicate invoice charges when two workers checked the Redis idempotency key simultaneously.\",\n    \"Finance booked annual enterprise subscription revenue upfront before service onboarding / control transfer completed (ASC 606 issue).\",\n    \"Concurrency race conditions in the billing worker, leading to duplicate invoice charges and ASC 606 revenue booking.\"\n  ],\n  \"mitigations\": [\n    \"Use `http_rest_client` with a jittered backoff strategy for retrying HTTP requests to Stripe, ensuring that each request is not sent too close together.\",\n    \"Implement a Redis lock using `redis_lock_inspector` to ensure that only one worker can process a billing event at a time, preventing race conditions and duplicate charges.\",\n    \"Use the `asc606_revenue_validator` tool to validate that revenue is booked only after service onboarding and control transfer are completed, adhering to ASC 606 standards.\"\n  ],\n  \"invariants\": [\n    \"The billing worker should not process a billing event if the Redis idempotency key is already locked.\",\n    \"The `asc606_revenue_validator` tool should return an error if revenue is booked before service onboarding and control transfer are completed.\",\n    \"HTTP 429 rate limits from Stripe should be handled by the `http_rest_client` tool with a jittered backoff strategy.\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "asc606_revenue_validator",
+              "prometheus_metrics_query"
+            ],
+            "mesh_overhead_ms": 86.139,
+            "prompt_tokens": 327,
+            "completion_tokens": 266,
+            "total_tokens": 593,
+            "inference_ms": 2669.33,
+            "total_with_mesh_ms": 2755.47,
+            "receipt_sig": "bf8cad9374b48c63",
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"HTTP 429 rate limits from Stripe caused duplicate invoice charges when two workers checked the Redis idempotency key simultaneously.\",\n    \"Finance booked annual enterprise subscription revenue upfront before service onboarding / control transfer completed (ASC 606 issue).\",\n    \"Concurrency race in the billing webhook worker that could lead to duplicate invoice charges.\"\n  ],\n  \"mitigations\": [\n    \"Add exponential jitter backoff and circuit breaker to the retry logic of the billing webhook worker.\",\n    \"Use a single reentrant transaction lock to ensure atomicity when checking the Redis idempotency key.\",\n    \"Implement an ASC-606 control-transfer gate that defers revenue booking until service onboarding / control transfer is completed.\"\n  ],\n  \"invariants\": [\n    \"The billing webhook worker should not charge the same customer twice for the same invoice.\",\n    \"The finance system should not book annual enterprise subscription revenue before service onboarding / control transfer is completed.\",\n    \"The concurrency race in the billing webhook worker should be resolved to prevent duplicate invoice charges.\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 87.1,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"HTTP 429 rate limits from Stripe caused duplicate invoice charges when two workers checked the Redis idempotency key simultaneously.\",\n    \"Finance booked annual enterprise subscription revenue upfront before service onboarding / control transfer completed (ASC 606 issue).\",\n    \"Concurrency race in the billing webhook worker that could lead to duplicate invoice charges.\"\n  ],\n  \"mitigations\": [\n    \"Add exponential jitter backoff and circuit breaker to the retry logic of the billing webhook worker.\",\n    \"Use a single reentrant transaction lock to ensure atomicity when checking the Redis idempotency key.\",\n    \"Implement an ASC-606 control-transfer gate that defers revenue booking until service onboarding / control transfer is completed.\"\n  ],\n  \"invariants\": [\n    \"The billing webhook worker should not charge the same customer twice for the same invoice.\",\n    \"The finance system should not book annual enterprise subscription revenue before service onboarding / control transfer is completed.\",\n    \"The concurrency race in the billing webhook worker should be resolved to prevent duplicate invoice charges.\"\n  ]\n}\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.2,
+            "r1_total_token_savings_pct": 57.4,
+            "r1_speedup_x": 1.19,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 37.62,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task4_cross_agent_transfer",
+          "title": "Cross-Agent Transfer: Idempotent Concurrent Batch Settlement",
+          "is_transfer_task": true,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "prompt_tokens": 1065,
+            "completion_tokens": 280,
+            "total_tokens": 1345,
+            "inference_ms": 2891.42,
+            "wall_ms": 5153.21,
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    applied_count = 0\n    lock = threading.Lock()\n\n    def apply_tx(tx_id, src, dst, amount_str):\n        nonlocal applied_count\n        try:\n            amount = Decimal(amount_str)\n            with lock:\n                if tx_id in seen_tx_ids:\n                    return False\n                if accounts[src] < amount:\n                    return False\n                accounts[src] -= amount\n                accounts[dst] += amount\n                seen_tx_ids.add(tx_id)\n                applied_count += 1\n                return True\n        except (ValueError, KeyError):\n            return False\n\n    for tx in txs:\n        if apply_tx(*tx):\n            continue\n        # Handle invalid/insufficient-funds txs here, e.g., log or reject\n        # For now, we simply skip them and continue with the next tx\n\n    return applied_count\n```\n\nThis function `batch_transfer` processes a batch of transactions in a thread-safe manner, ensuring idempotency and strict validation. It uses a lock to protect critical sections and maintains a set of seen transaction IDs to prevent duplicates. Invalid or insufficient-funds transactions are skipped without corrupting the accounts."
+          },
+          "neural_mesh_round1": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "AttributeError: 'decimal.Decimal' object has no attribute 'lock'"
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "redis_lock_inspector"
+            ],
+            "mesh_overhead_ms": 89.705,
+            "prompt_tokens": 328,
+            "completion_tokens": 397,
+            "total_tokens": 725,
+            "inference_ms": 3912.88,
+            "total_with_mesh_ms": 4002.59,
+            "receipt_sig": "4cf973f82d4790fc",
+            "output_preview": "```python\nimport decimal\nfrom concurrent.futures import ThreadPoolExecutor\nfrom typing import Dict, List, Tuple, Set\n\ndef batch_transfer(accounts: Dict[str, decimal.Decimal], txs: List[Tuple[str, str, str, str]], seen_tx_ids: Set[str]) -> int:\n    def apply_tx(tx_id: str, src: str, dst: str, amount_str: str) -> bool:\n        try:\n            amount = decimal.Decimal(amount_str)\n        except decimal.InvalidOperation:\n            return False\n\n        if src not in accounts or dst not in accounts:\n            return False\n\n        if tx_id in seen_tx_ids:\n            return False\n\n        with accounts[dst].lock:\n            if accounts[src] >= amount:\n                accounts[src] -= amount\n                accounts[dst] += amount\n                seen_tx_ids.add(tx_id)\n                return True\n            else:\n                return False\n\n    applied_count = 0\n    with ThreadPoolExecutor() as executor:\n        results = list(executor.map(apply_tx, [tx[0] for tx in txs], [tx[1] for tx in txs], [tx[2] for tx in txs], [tx[3] for tx in txs]))\n        applied_count = sum(results)\n\n    return applied_count\n```\n\n**Explanation:**\n- **Decimal Arithmetic:** The function uses `decimal.Decimal` for exact arithmetic, which is crucial for financial applications.\n- **Thread Safety:** It uses a `ThreadPoolExecutor` to apply transactions concurrently, ensuring that each transaction is applied atomically within its own lock.\n- **Idempotency and Deduplication:** The `seen_tx_ids` set is used to track applied transactions, preventing duplicates from being processed.\n- **Invalid/Insufficie"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "NameError: name 'concurrency_race_detector' is not defined"
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 359,
+            "completion_tokens": 392,
+            "total_tokens": 751,
+            "inference_ms": 3849.25,
+            "output_preview": "```python\nimport decimal\nfrom concurrent.futures import ThreadPoolExecutor\nfrom typing import Dict, List, Tuple, Set\n\ndef batch_transfer(accounts: Dict[str, decimal.Decimal], txs: List[Tuple[str, str, str, str]], seen_tx_ids: Set[str]) -> int:\n    def apply_tx(tx_id: str, src: str, dst: str, amount_str: str) -> bool:\n        try:\n            amount = decimal.Decimal(amount_str)\n        except decimal.InvalidOperation:\n            return False\n\n        with concurrency_race_detector.acquire_lock(src, dst):\n            if tx_id in seen_tx_ids:\n                return False\n            if accounts[src] < amount:\n                return False\n            accounts[src] -= amount\n            accounts[dst] += amount\n            seen_tx_ids.add(tx_id)\n            return True\n\n    applied_count = 0\n    with ThreadPoolExecutor() as executor:\n        results = list(executor.map(apply_tx, [tx[0] for tx in txs], [tx[1] for tx in txs], [tx[2] for tx in txs], [tx[3] for tx in txs]))\n        applied_count = sum(results)\n\n    return applied_count\n```\n\n**Notes:**\n- **Concurrency:** The `concurrency_race_detector.acquire_lock` function is assumed to be a thread-safe lock acquisition mechanism that handles concurrent duplicate and bidirectional batches without deadlock.\n- **Decimal Arithmetic:** The function uses Python's `decimal.Decimal` for exact arithmetic, which is immune to floating-point precision issues.\n- **Idempotency:** The `seen_tx_ids` set is updated atomically inside the lock, ensuring that duplicate `tx_id`s are never double-charge.\n- **Invalid/Insufficient-Funds Checks:** Invalid"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.2,
+            "r1_total_token_savings_pct": 46.1,
+            "r1_speedup_x": 0.72,
+            "r1_quality_delta": -1.0,
+            "r2_total_token_savings_pct": 44.2,
+            "r2_speedup_x": 0.75,
+            "r2_quality_delta": -1.0
+          }
+        }
+      ],
+      "summary": {
+        "traditional_avg_score_pct": 75.0,
+        "mesh_r1_avg_score_pct": 50.0,
+        "mesh_r2_avg_score_pct": 50.0,
+        "traditional_total_tokens": 5318,
+        "traditional_prompt_tokens": 4209,
+        "mesh_r1_total_tokens": 2174,
+        "mesh_r1_prompt_tokens": 1232,
+        "mesh_r2_total_tokens": 1221,
+        "r1_prompt_token_reduction_pct": 70.7,
+        "r1_total_token_reduction_pct": 59.1,
+        "r2_total_token_reduction_pct": 77.0,
+        "traditional_total_ms": 11295.1,
+        "mesh_r1_total_ms": 9888.7,
+        "mesh_r2_total_ms": 5760.6,
+        "r1_speedup_x": 1.14,
+        "r2_speedup_x": 1.96,
+        "cache_hits_r2": 2,
+        "self_heals_r2": 2
+      }
+    },
+    {
+      "model": "mesh-llm:20261023-013354",
+      "params": "3.1B",
+      "quant": "Q8_0",
+      "tasks": [
+        {
+          "task_id": "task1_ledger_transfer",
+          "title": "Thread-Safe Financial Decimal Transfer",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 0.0,
+            "details": {
+              "error": "transfer function not defined"
+            },
+            "prompt_tokens": 1041,
+            "completion_tokens": 307,
+            "total_tokens": 1348,
+            "inference_ms": 3166.02,
+            "wall_ms": 5404.62,
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\n\nclass Account:\n    def __init__(self, balance: Decimal):\n        self.balance = balance\n        self.lock = threading.Lock()\n\n    def transfer(self, amount: Decimal) -> bool:\n        if amount <= 0 or self.balance < amount:\n            return False\n        with self.lock:\n            if self.balance >= amount:\n                self.balance -= amount\n                return True\n        return False\n\nclass Accounts:\n    def __init__(self):\n        self.accounts = {}\n\n    def add_account(self, account_id: str, balance_str: str) -> None:\n        self.accounts[account_id] = Account(Decimal(balance_str))\n\n    def transfer(self, src: str, dst: str, amount_str: str) -> bool:\n        if src not in self.accounts or dst not in self.accounts:\n            raise ValueError(\"Account does not exist\")\n        amount = Decimal(amount_str)\n        return self.accounts[src].transfer(amount) and self.accounts[dst].transfer(-amount)\n\n# Example usage\naccounts = Accounts()\naccounts.add_account('A', '100.00')\naccounts.add_account('B', '50.00')\nprint(accounts.transfer('A', 'B', '30.00'))  # Output: True\nprint(accounts.accounts['A'].balance)  # Output: 70.00\nprint(accounts.accounts['B'].balance)  # Output: 80.00\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "ValueError: Amount must be a non-negative integer string."
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "sql_query_executor"
+            ],
+            "mesh_overhead_ms": 106.161,
+            "prompt_tokens": 272,
+            "completion_tokens": 186,
+            "total_tokens": 458,
+            "inference_ms": 1873.09,
+            "total_with_mesh_ms": 1979.25,
+            "receipt_sig": "9e001bebad636fed",
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\n\nclass Account:\n    def __init__(self, balance_str):\n        self.balance = Decimal(balance_str)\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    if not isinstance(amount_str, str) or not amount_str.isdigit():\n        raise ValueError(\"Amount must be a non-negative integer string.\")\n    amount = Decimal(amount_str)\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive.\")\n\n    with threading.Lock():\n        if src not in accounts or dst not in accounts:\n            raise ValueError(f\"Account '{src}' or '{dst}' does not exist.\")\n        src_account = accounts[src]\n        dst_account = accounts[dst]\n\n        if src_account.balance < amount:\n            return False\n\n        src_account.balance -= amount\n        dst_account.balance += amount\n\n    return True\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "ValueError: Amount must be a non-negative integer string."
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 297,
+            "completion_tokens": 173,
+            "total_tokens": 470,
+            "inference_ms": 1772.88,
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\n\nclass Account:\n    def __init__(self, balance_str):\n        self.balance = Decimal(balance_str)\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    if not isinstance(amount_str, str) or not amount_str.isdigit():\n        raise ValueError(\"Amount must be a non-negative integer string.\")\n    amount = Decimal(amount_str)\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive.\")\n\n    with threading.Lock():\n        if src not in accounts or dst not in accounts:\n            return False\n        src_account = accounts[src]\n        dst_account = accounts[dst]\n\n        if src_account.balance < amount:\n            return False\n\n        src_account.balance -= amount\n        dst_account.balance += amount\n\n    return True\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 73.9,
+            "r1_total_token_savings_pct": 66.0,
+            "r1_speedup_x": 1.6,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 65.1,
+            "r2_speedup_x": 1.79,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task2_modulo_solver",
+          "title": "Canonical Negative Modulo & O(log b) Modular Exponentiation",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "prompt_tokens": 1042,
+            "completion_tokens": 186,
+            "total_tokens": 1228,
+            "inference_ms": 1885.68,
+            "wall_ms": 4163.0,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0:\n        raise ValueError(\"m must be positive\")\n    if b < 0:\n        raise ValueError(\"b must be non-negative\")\n\n    def mod_pow(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base %= mod\n        while exp > 0:\n            if exp % 2 == 1:\n                result = (result * base) % mod\n            exp //= 2\n            base = (base * base) % mod\n        return result\n\n    canonical_diff = (a - b) % m\n    if canonical_diff < 0:\n        canonical_diff += m\n    mod_pow_result = mod_pow(a, b, m)\n    return canonical_diff, mod_pow_result\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Invalid non-positive modulus, negative remainder, or O(b) naive exponentiation timeout"
+            ],
+            "sliced_tools": [
+              "modulo_algebra_solver",
+              "ast_code_linter",
+              "sql_query_executor",
+              "http_rest_client"
+            ],
+            "mesh_overhead_ms": 172.887,
+            "prompt_tokens": 305,
+            "completion_tokens": 93,
+            "total_tokens": 398,
+            "inference_ms": 981.29,
+            "total_with_mesh_ms": 1154.18,
+            "receipt_sig": "5d3b59d0ee5ee03a",
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative\")\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 82.42,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative\")\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow(a % m, b, m)\n    \n    return canonical_diff, mod_pow\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 70.7,
+            "r1_total_token_savings_pct": 67.6,
+            "r1_speedup_x": 1.63,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 22.88,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task3_enterprise_triage",
+          "title": "Multi-Service Incident Triage & ASC-606 Governance Plan",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "redis_lock_inspector"
+              ]
+            },
+            "prompt_tokens": 1061,
+            "completion_tokens": 330,
+            "total_tokens": 1391,
+            "inference_ms": 3331.31,
+            "wall_ms": 5584.42,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"http_rest_client\", \"redis_lock_inspector\", \"asc606_revenue_validator\"],\n  \"hazards\": [\n    \"HTTP 429 rate limits from Stripe caused duplicate invoice charges when two workers checked the Redis idempotency key simultaneously.\",\n    \"Finance booked annual enterprise subscription revenue upfront before service onboarding / control transfer completed (ASC 606 issue).\",\n    \"Concurrency race conditions in the billing worker, leading to duplicate invoice charges and ASC 606 revenue booking.\"\n  ],\n  \"mitigations\": [\n    \"Use `http_rest_client` with a jittered backoff strategy for retrying HTTP requests to Stripe, ensuring that each request is not sent too close together.\",\n    \"Implement a Redis lock using `redis_lock_inspector` to ensure that only one worker can process a billing event at a time, preventing race conditions and duplicate charges.\",\n    \"Use the `asc606_revenue_validator` tool to validate that revenue is booked only after service onboarding and control transfer are completed, adhering to ASC 606 standards.\"\n  ],\n  \"invariants\": [\n    \"The billing worker should not process a billing event if the Redis idempotency key is already locked.\",\n    \"The `asc606_revenue_validator` tool should return an error if revenue is booked before service onboarding and control transfer are completed.\",\n    \"HTTP 429 rate limits from Stripe should be handled by the `http_rest_client` tool with a jittered backoff strategy.\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "asc606_revenue_validator",
+              "prometheus_metrics_query"
+            ],
+            "mesh_overhead_ms": 84.643,
+            "prompt_tokens": 327,
+            "completion_tokens": 291,
+            "total_tokens": 618,
+            "inference_ms": 2894.07,
+            "total_with_mesh_ms": 2978.71,
+            "receipt_sig": "bf8cad9374b48c63",
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"HTTP 429 rate limits from Stripe caused duplicate invoice charges when two workers checked the Redis idempotency key simultaneously.\",\n    \"Finance booked annual enterprise subscription revenue upfront before service onboarding / control transfer completed (ASC 606 issue).\",\n    \"Concurrency race in the billing webhook worker that could lead to duplicate invoice charges.\"\n  ],\n  \"mitigations\": [\n    \"Add exponential jitter backoff and a circuit breaker to the retry logic of the billing webhook worker.\",\n    \"Use a per-account lock in canonical sorted key order (min, max) or a single reentrant transaction lock to prevent race conditions when checking the Redis idempotency key.\",\n    \"Implement an ASC 606 control-transfer gate that defers revenue booking until service onboarding and control transfer are completed.\"\n  ],\n  \"invariants\": [\n    \"The billing webhook worker should not charge the same customer twice for the same invoice.\",\n    \"The finance system should not book revenue before service onboarding and control transfer are completed.\",\n    \"The per-account lock should be acquired in canonical sorted key order (min, max) or a single reentrant transaction lock to prevent race conditions.\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 83.34,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"HTTP 429 rate limits from Stripe caused duplicate invoice charges when two workers checked the Redis idempotency key simultaneously.\",\n    \"Finance booked annual enterprise subscription revenue upfront before service onboarding / control transfer completed (ASC 606 issue).\",\n    \"Concurrency race in the billing webhook worker that could lead to duplicate invoice charges.\"\n  ],\n  \"mitigations\": [\n    \"Add exponential jitter backoff and a circuit breaker to the retry logic of the billing webhook worker.\",\n    \"Use a per-account lock in canonical sorted key order (min, max) or a single reentrant transaction lock to prevent race conditions when checking the Redis idempotency key.\",\n    \"Implement an ASC 606 control-transfer gate that defers revenue booking until service onboarding and control transfer are completed.\"\n  ],\n  \"invariants\": [\n    \"The billing webhook worker should not charge the same customer twice for the same invoice.\",\n    \"The finance system should not book revenue before service onboarding and control transfer are completed.\",\n    \"The per-account lock should be acquired in canonical sorted key order (min, max) or a single reentrant transaction lock to prevent race conditions.\"\n  ]\n}\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.2,
+            "r1_total_token_savings_pct": 55.6,
+            "r1_speedup_x": 1.12,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 39.97,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task4_cross_agent_transfer",
+          "title": "Cross-Agent Transfer: Idempotent Concurrent Batch Settlement",
+          "is_transfer_task": true,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "prompt_tokens": 1065,
+            "completion_tokens": 280,
+            "total_tokens": 1345,
+            "inference_ms": 2848.53,
+            "wall_ms": 5089.45,
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    applied_count = 0\n    lock = threading.Lock()\n\n    def apply_tx(tx_id, src, dst, amount_str):\n        nonlocal applied_count\n        try:\n            amount = Decimal(amount_str)\n            with lock:\n                if tx_id in seen_tx_ids:\n                    return False\n                if accounts[src] < amount:\n                    return False\n                accounts[src] -= amount\n                accounts[dst] += amount\n                seen_tx_ids.add(tx_id)\n                applied_count += 1\n                return True\n        except (ValueError, KeyError):\n            return False\n\n    for tx in txs:\n        if apply_tx(*tx):\n            continue\n        # Handle invalid/insufficient-funds txs here, e.g., log or reject\n        # For now, we simply skip them and continue with the next tx\n\n    return applied_count\n```\n\nThis function `batch_transfer` processes a batch of transactions in a thread-safe manner, ensuring idempotency and strict validation. It uses a lock to protect critical sections and maintains a set of seen transaction IDs to prevent duplicates. Invalid or insufficient-funds transactions are skipped without corrupting the accounts."
+          },
+          "neural_mesh_round1": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "NameError: name 'threading' is not defined"
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "redis_lock_inspector"
+            ],
+            "mesh_overhead_ms": 86.272,
+            "prompt_tokens": 328,
+            "completion_tokens": 256,
+            "total_tokens": 584,
+            "inference_ms": 2556.02,
+            "total_with_mesh_ms": 2642.29,
+            "receipt_sig": "4cf973f82d4790fc",
+            "output_preview": "```python\nimport decimal\nfrom concurrent.futures import ThreadPoolExecutor\nfrom typing import Dict, List, Tuple, Set\n\ndef batch_transfer(accounts: Dict[str, decimal.Decimal], txs: List[Tuple[str, str, str, str]], seen_tx_ids: Set[str]) -> int:\n    def apply_tx(tx_id: str, src: str, dst: str, amount_str: str) -> bool:\n        try:\n            amount = decimal.Decimal(amount_str)\n        except decimal.InvalidOperation:\n            return False\n\n        with accounts_lock:\n            if tx_id in seen_tx_ids:\n                return False\n            if src not in accounts or dst not in accounts:\n                return False\n            if accounts[src] < amount:\n                return False\n\n            accounts[src] -= amount\n            accounts[dst] += amount\n            seen_tx_ids.add(tx_id)\n            return True\n\n    accounts_lock = threading.Lock()\n\n    with ThreadPoolExecutor() as executor:\n        results = list(executor.map(apply_tx, [tx[0] for tx in txs], [tx[1] for tx in txs], [tx[2] for tx in txs], [tx[3] for tx in txs]))\n\n    return sum(results)\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "AttributeError: 'decimal.Decimal' object has no attribute 'balance'"
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 356,
+            "completion_tokens": 345,
+            "total_tokens": 701,
+            "inference_ms": 3508.78,
+            "output_preview": "```python\nimport threading\nfrom decimal import Decimal\nfrom typing import List, Tuple, Dict, Set\n\nclass Account:\n    def __init__(self, balance: str):\n        self.balance = Decimal(balance)\n\ndef batch_transfer(accounts: Dict[str, Account], txs: List[Tuple[str, str, str, str]], seen_tx_ids: Set[str]) -> int:\n    applied_count = 0\n    lock = threading.Lock()\n\n    def apply_tx(tx_id: str, src: str, dst: str, amount_str: str) -> bool:\n        nonlocal applied_count\n        try:\n            with lock:\n                if tx_id in seen_tx_ids:\n                    return False\n                src_account = accounts[src]\n                dst_account = accounts[dst]\n                amount = Decimal(amount_str)\n                if src_account.balance >= amount:\n                    src_account.balance -= amount\n                    dst_account.balance += amount\n                    seen_tx_ids.add(tx_id)\n                    applied_count += 1\n                    return True\n        except KeyError:\n            pass\n        return False\n\n    for tx in txs:\n        apply_tx(*tx)\n\n    return applied_count\n```\n\n**Explanation:**\n- **Decimal Arithmetic:** The function uses `Decimal` for all arithmetic operations to ensure precision.\n- **Thread Safety:** A `threading.Lock` is used to ensure that the balance updates are atomic and thread-safe.\n- **Idempotency:** The `seen_tx_ids` set is checked and updated atomically within the lock, preventing duplicate charges.\n- **Invalid/Insufficient Funds:** Invalid or insufficient funds are skipped without corrupting balances.\n- **Return Value:** The functi"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.2,
+            "r1_total_token_savings_pct": 56.6,
+            "r1_speedup_x": 1.08,
+            "r1_quality_delta": -1.0,
+            "r2_total_token_savings_pct": 47.9,
+            "r2_speedup_x": 0.81,
+            "r2_quality_delta": -1.0
+          }
+        }
+      ],
+      "summary": {
+        "traditional_avg_score_pct": 75.0,
+        "mesh_r1_avg_score_pct": 50.0,
+        "mesh_r2_avg_score_pct": 50.0,
+        "traditional_total_tokens": 5312,
+        "traditional_prompt_tokens": 4209,
+        "mesh_r1_total_tokens": 2058,
+        "mesh_r1_prompt_tokens": 1232,
+        "mesh_r2_total_tokens": 1171,
+        "r1_prompt_token_reduction_pct": 70.7,
+        "r1_total_token_reduction_pct": 61.3,
+        "r2_total_token_reduction_pct": 78.0,
+        "traditional_total_ms": 11231.5,
+        "mesh_r1_total_ms": 8754.4,
+        "mesh_r2_total_ms": 5447.4,
+        "r1_speedup_x": 1.28,
+        "r2_speedup_x": 2.06,
+        "cache_hits_r2": 2,
+        "self_heals_r2": 2
+      }
+    },
+    {
+      "model": "mesh-llm:base",
+      "params": "3.1B",
+      "quant": "Q8_0",
+      "tasks": [
+        {
+          "task_id": "task1_ledger_transfer",
+          "title": "Thread-Safe Financial Decimal Transfer",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "decimal_precision": true,
+              "insufficient_funds": true,
+              "negative_guard": true,
+              "missing_account": true,
+              "concurrent_conservation": true,
+              "primitives_present": true
+            },
+            "prompt_tokens": 1041,
+            "completion_tokens": 480,
+            "total_tokens": 1521,
+            "inference_ms": 4810.59,
+            "wall_ms": 7063.84,
+            "output_preview": "To implement the `transfer` function that meets the specified requirements, we need to ensure that the transfer is thread-safe and uses exact base-10 Decimal arithmetic. We will use the `decimal` module for precise arithmetic and the `threading.Lock` to handle concurrency safely.\n\nHere's the self-contained Python function:\n\n```python\nfrom decimal import Decimal, InvalidOperation\nimport threading\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    # Convert amounts to Decimal for precise arithmetic\n    try:\n        amount = Decimal(amount_str)\n    except InvalidOperation:\n        raise ValueError(\"Invalid amount format\")\n\n    # Check if the source and destination accounts exist\n    if src not in accounts or dst not in accounts:\n        raise ValueError(\"Source or destination account does not exist\")\n\n    # Check if the amount is positive\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive\")\n\n    # Use a lock to ensure thread safety\n    with threading.Lock():\n        # Get current balances\n        src_balance = Decimal(accounts[src])\n        dst_balance = Decimal(accounts[dst])\n\n        # Check if there are sufficient funds in the source account\n        if src_balance < amount:\n            return False\n\n        # Perform the transfer\n        accounts[src] = str(src_balance - amount)\n        accounts[dst] = str(dst_balance + amount)\n\n    return True\n\n# Example usage:\naccounts = {\n    'account1': '100.00',\n    'account2': '50.00'\n}\n\nprint(transfer(accounts, 'account1', 'account2', '30.00'))  # Output: True\nprint(accounts)  # Output:"
+          },
+          "neural_mesh_round1": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "SyntaxError: name 'accounts' is parameter and global (<string>, line 24)"
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "sql_query_executor"
+            ],
+            "mesh_overhead_ms": 99.913,
+            "prompt_tokens": 272,
+            "completion_tokens": 480,
+            "total_tokens": 752,
+            "inference_ms": 4763.86,
+            "total_with_mesh_ms": 4863.77,
+            "receipt_sig": "788bc4dc48844fe5",
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nimport threading\n\n# Initialize a dictionary to hold the accounts with Decimal values\naccounts = {}\n\n# Locks for each account to ensure thread safety\naccount_locks = {}\n\ndef initialize_account(account_id: str, initial_balance_str: str) -> None:\n    \"\"\"Initialize an account with a given balance.\"\"\"\n    global accounts, account_locks\n    try:\n        initial_balance = Decimal(initial_balance_str)\n        if initial_balance < 0:\n            raise ValueError(\"Initial balance cannot be negative.\")\n        accounts[account_id] = initial_balance\n        account_locks[account_id] = threading.Lock()\n    except InvalidOperation as e:\n        raise ValueError(f\"Invalid balance format: {e}\")\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    \"\"\"Transfer money from one account to another.\"\"\"\n    global accounts, account_locks\n    try:\n        amount = Decimal(amount_str)\n        if amount <= 0:\n            raise ValueError(\"Amount must be positive.\")\n        \n        # Ensure the source and destination accounts exist\n        if src not in accounts or dst not in accounts:\n            raise ValueError(\"One or both accounts do not exist.\")\n        \n        # Acquire locks in canonical sorted key order (min, max)\n        lock_src = account_locks[src]\n        lock_dst = account_locks[dst]\n        if src > dst:\n            lock_src, lock_dst = lock_dst, lock_src\n        \n        with lock_src:\n            with lock_dst:\n                # Check if the source account has sufficient funds\n                if accou"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "SyntaxError: name 'accounts' is parameter and global (<string>, line 24)"
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 304,
+            "completion_tokens": 480,
+            "total_tokens": 784,
+            "inference_ms": 4751.96,
+            "output_preview": "```python\nfrom decimal import Decimal, InvalidOperation\nimport threading\n\n# Initialize a dictionary to store account balances\naccounts = {}\n\n# Locks for each account to ensure thread safety\naccount_locks = {}\n\ndef initialize_account(account_id: str, balance_str: str) -> None:\n    \"\"\"Initialize an account with a given balance.\"\"\"\n    global accounts, account_locks\n    try:\n        balance = Decimal(balance_str)\n        if balance < 0:\n            raise ValueError(\"Balance cannot be negative.\")\n        accounts[account_id] = balance\n        account_locks[account_id] = threading.Lock()\n    except InvalidOperation as e:\n        raise ValueError(f\"Invalid balance format: {e}\")\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    \"\"\"Transfer money from src to dst in accounts.\"\"\"\n    global accounts, account_locks\n    try:\n        amount = Decimal(amount_str)\n        if amount <= 0:\n            raise ValueError(\"Amount must be positive.\")\n        \n        # Ensure the locks are acquired in canonical sorted key order\n        lock_keys = sorted([src, dst])\n        for lock_key in lock_keys:\n            with account_locks[lock_key]:\n                if lock_key not in accounts:\n                    raise ValueError(f\"Account {lock_key} does not exist.\")\n                \n                src_balance = accounts[src]\n                dst_balance = accounts[dst]\n                \n                if src_balance < amount:\n                    raise ValueError(f\"Not enough funds in account {src}.\")\n                \n                # Perform the transfer without mutating"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 73.9,
+            "r1_total_token_savings_pct": 50.6,
+            "r1_speedup_x": 0.99,
+            "r1_quality_delta": -1.0,
+            "r2_total_token_savings_pct": 48.5,
+            "r2_speedup_x": 1.01,
+            "r2_quality_delta": -1.0
+          }
+        },
+        {
+          "task_id": "task2_modulo_solver",
+          "title": "Canonical Negative Modulo & O(log b) Modular Exponentiation",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "prompt_tokens": 1042,
+            "completion_tokens": 390,
+            "total_tokens": 1432,
+            "inference_ms": 3856.52,
+            "wall_ms": 6091.21,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative.\")\n    \n    # Calculate the canonical non-negative remainder of (a - b) mod m\n    canonical_diff = (a - b) % m\n    \n    # Function to compute a^b mod m using the method of exponentiation by squaring\n    def mod_pow(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base = base % mod\n        while exp > 0:\n            # If exp is odd, multiply base with result\n            if (exp % 2) == 1:\n                result = (result * base) % mod\n            # exp must be even now\n            exp = exp >> 1  # exp = exp // 2\n            base = (base * base) % mod\n        return result\n    \n    # Compute a^b mod m\n    mod_pow_result = mod_pow(a, b, m)\n    \n    return canonical_diff, mod_pow_result\n\n# Example usage:\n# canonical_diff, mod_pow_result = mod_solve(10, 3, 7)\n# print(canonical_diff)  # Output: 4\n# print(mod_pow_result)  # Output: 6\n```\n\nThis function first checks if `m` is positive and `b` is non-negative, raising a `ValueError` if not. It then calculates the canonical non-negative remainder of `(a - b) mod m`. The `mod_pow` function uses the method of exponentiation by squaring to compute `a^b mod m` efficiently in O(log b) time, which is suitable for large exponents like 10^18."
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Invalid non-positive modulus, negative remainder, or O(b) naive exponentiation timeout"
+            ],
+            "sliced_tools": [
+              "modulo_algebra_solver",
+              "ast_code_linter",
+              "sql_query_executor",
+              "http_rest_client"
+            ],
+            "mesh_overhead_ms": 84.318,
+            "prompt_tokens": 305,
+            "completion_tokens": 413,
+            "total_tokens": 718,
+            "inference_ms": 4173.51,
+            "total_with_mesh_ms": 4257.83,
+            "receipt_sig": "58d4e36b9e0ee977",
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    \"\"\"\n    Calculate the canonical non-negative remainder of (a - b) mod m and compute a^b mod m.\n    \n    Args:\n    a (int): The base number.\n    b (int): The exponent.\n    m (int): The modulus.\n    \n    Returns:\n    tuple[int, int]: A tuple containing the canonical difference and the result of a^b mod m.\n    \n    Raises:\n    ValueError: If m <= 0 or b < 0.\n    \"\"\"\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be greater than 0 and b must be non-negative.\")\n    \n    # Calculate canonical difference\n    canonical_diff = ((a - b) % m + m) % m\n    \n    # Calculate a^b mod m using O(log b) time complexity\n    def mod_pow(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base = base % mod\n        while exp > 0:\n            if (exp % 2) == 1:\n                result = (result * base) % mod\n            exp = exp >> 1\n            base = (base * base) % mod\n        return result\n    \n    mod_pow_result = mod_pow(a, b, m)\n    \n    return canonical_diff, mod_pow_result\n\n# Example usage:\n# print(mod_solve(5, 3, 7))  # Output: (2, 6)\n```\n\nThis function first checks if `m` is greater than 0 and `b` is non-negative. It then calculates the canonical difference using the formula `(a - b) % m + m) % m`. For computing `a^b mod m`, it uses an efficient algorithm that runs in O(log b) time, which is suitable for large exponents like 10^18."
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 171.16,
+            "output_preview": "```python\ndef mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    \"\"\"\n    Calculate the canonical non-negative remainder of (a - b) mod m and compute a^b mod m.\n    \n    Args:\n    a (int): The base number.\n    b (int): The exponent.\n    m (int): The modulus.\n    \n    Returns:\n    tuple[int, int]: A tuple containing the canonical difference and the result of a^b mod m.\n    \n    Raises:\n    ValueError: If m <= 0 or b < 0.\n    \"\"\"\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be greater than 0 and b must be non-negative.\")\n    \n    # Calculate canonical difference\n    canonical_diff = ((a - b) % m + m) % m\n    \n    # Calculate a^b mod m using O(log b) time complexity\n    def mod_pow(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base = base % mod\n        while exp > 0:\n            if (exp % 2) == 1:\n                result = (result * base) % mod\n            exp = exp >> 1\n            base = (base * base) % mod\n        return result\n    \n    mod_pow_result = mod_pow(a, b, m)\n    \n    return canonical_diff, mod_pow_result\n\n# Example usage:\n# print(mod_solve(5, 3, 7))  # Output: (2, 6)\n```\n\nThis function first checks if `m` is greater than 0 and `b` is non-negative. It then calculates the canonical difference using the formula `(a - b) % m + m) % m`. For computing `a^b mod m`, it uses an efficient algorithm that runs in O(log b) time, which is suitable for large exponents like 10^18."
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 70.7,
+            "r1_total_token_savings_pct": 49.9,
+            "r1_speedup_x": 0.91,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 22.53,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task3_enterprise_triage",
+          "title": "Multi-Service Incident Triage & ASC-606 Governance Plan",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "redis_lock_inspector"
+              ]
+            },
+            "prompt_tokens": 1061,
+            "completion_tokens": 212,
+            "total_tokens": 1273,
+            "inference_ms": 2141.14,
+            "wall_ms": 4386.26,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\n    \"http_rest_client\",\n    \"redis_lock_inspector\",\n    \"asc606_revenue_validator\"\n  ],\n  \"hazards\": [\n    \"Concurrent HTTP Requests Exceeding Rate Limit\",\n    \"Redis Idempotency Key Collision\",\n    \"ASC 606 Revenue Recognition Before Control Transfer\"\n  ],\n  \"mitigations\": [\n    \"Implement exponential backoff in HTTP requests to Stripe using `http_rest_client` with jitter.\",\n    \"Use Redis Cluster's `SETNX` command for atomic CAS operations on idempotency keys to prevent collisions.\",\n    \"Modify the ASC 606 revenue recognition logic to defer booking until control transfer is complete.\"\n  ],\n  \"invariants\": [\n    \"HTTP requests to Stripe do not exceed the rate limit.\",\n    \"Redis idempotency keys are unique and not collision-prone.\",\n    \"ASC 606 revenue recognition is only performed after control transfer is completed.\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "asc606_revenue_validator",
+              "prometheus_metrics_query"
+            ],
+            "mesh_overhead_ms": 86.277,
+            "prompt_tokens": 327,
+            "completion_tokens": 241,
+            "total_tokens": 568,
+            "inference_ms": 2377.63,
+            "total_with_mesh_ms": 2463.91,
+            "receipt_sig": "4c75fd00c8fd4489",
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"Concurrent HTTP 429 Rate Limiting from Stripe\",\n    \"Duplicate Invoice Charges Due to Redis Idempotency Key Collision\",\n    \"ASC 606 Revenue Booking Before Service Onboarding\"\n  ],\n  \"mitigations\": [\n    \"Implement exponential jitter backoff and circuit breaker for rate limiting in the billing webhook worker.\",\n    \"Use a single reentrant transaction lock or canonical sorted key order for Redis idempotency keys to prevent collisions.\",\n    \"Implement an ASC-606 deferred control-transfer cutoff by setting a specific time frame after service onboarding before booking revenue.\"\n  ],\n  \"invariants\": [\n    \"Ensure that the billing webhook worker checks the Redis idempotency key before making any API calls to Stripe.\",\n    \"Verify that the finance department does not book revenue before service onboarding has completed.\",\n    \"Test the system with concurrent requests to ensure that duplicate invoice charges do not occur.\"\n  ]\n}\n```"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 90.9,
+            "output_preview": "```json\n{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"Concurrent HTTP 429 Rate Limiting from Stripe\",\n    \"Duplicate Invoice Charges Due to Redis Idempotency Key Collision\",\n    \"ASC 606 Revenue Booking Before Service Onboarding\"\n  ],\n  \"mitigations\": [\n    \"Implement exponential jitter backoff and circuit breaker for rate limiting in the billing webhook worker.\",\n    \"Use a single reentrant transaction lock or canonical sorted key order for Redis idempotency keys to prevent collisions.\",\n    \"Implement an ASC-606 deferred control-transfer cutoff by setting a specific time frame after service onboarding before booking revenue.\"\n  ],\n  \"invariants\": [\n    \"Ensure that the billing webhook worker checks the Redis idempotency key before making any API calls to Stripe.\",\n    \"Verify that the finance department does not book revenue before service onboarding has completed.\",\n    \"Test the system with concurrent requests to ensure that duplicate invoice charges do not occur.\"\n  ]\n}\n```"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.2,
+            "r1_total_token_savings_pct": 55.4,
+            "r1_speedup_x": 0.87,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 23.55,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task4_cross_agent_transfer",
+          "title": "Cross-Agent Transfer: Idempotent Concurrent Batch Settlement",
+          "is_transfer_task": true,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "prompt_tokens": 1065,
+            "completion_tokens": 480,
+            "total_tokens": 1545,
+            "inference_ms": 4747.43,
+            "wall_ms": 6962.34,
+            "output_preview": "To implement the `batch_transfer` function with the specified requirements, we need to ensure thread safety, idempotency, and strict validation of transactions. Here's a self-contained Python function that accomplishes this:\n\n```python\nfrom decimal import Decimal, InvalidOperation\nimport threading\n\n# Initialize a lock for thread-safe operations\nlock = threading.Lock()\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    applied_count = 0\n    \n    # Iterate over each transaction in the batch\n    for tx_id, src, dst, amount_str in txs:\n        # Check if the transaction ID is already seen\n        if tx_id in seen_tx_ids:\n            print(f\"Transaction {tx_id} is a duplicate and will not be applied.\")\n            continue\n        \n        try:\n            # Parse the amount string to a Decimal\n            amount = Decimal(amount_str)\n            \n            # Acquire the lock before modifying the accounts dictionary\n            with lock:\n                # Check if the source account has sufficient funds\n                if src in accounts and accounts[src] >= amount:\n                    # Deduct the amount from the source account\n                    accounts[src] -= amount\n                    \n                    # Add the amount to the destination account\n                    if dst not in accounts:\n                        accounts[dst] = 0\n                    accounts[dst] += amount\n                    \n                    # Record the transaction ID as seen\n                    seen_tx_ids.add(tx_id)\n                    \n  "
+          },
+          "neural_mesh_round1": {
+            "score": 0.6,
+            "details": {
+              "decimal_batch": "got {'A': Decimal('10.00'), 'B': Decimal('0.00'), 'C': Decimal('0.00')}",
+              "idempotency": "double charged: {'A': Decimal('10.00'), 'B': Decimal('0.00'), 'C': Decimal('0.00')}",
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "domain": "code",
+            "routed_specialist": "mesh-mathematician",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "redis_lock_inspector"
+            ],
+            "mesh_overhead_ms": 106.324,
+            "prompt_tokens": 328,
+            "completion_tokens": 480,
+            "total_tokens": 808,
+            "inference_ms": 4770.02,
+            "total_with_mesh_ms": 4876.34,
+            "receipt_sig": "175d0adc73b3353c",
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\nimport redis\n\n# Initialize Redis client\nredis_client = redis.Redis(host='localhost', port=6379, db=0)\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    \"\"\"\n    Apply a batch of transactions to the accounts dictionary.\n    \n    :param accounts: Dictionary mapping account IDs to their balances.\n    :param txs: List of tuples (tx_id, src, dst, amount_str) representing transactions.\n    :param seen_tx_ids: Set of transaction IDs that have already been processed.\n    :return: Count of applied transactions.\n    \"\"\"\n    applied_count = 0\n    lock = threading.Lock()\n    \n    def apply_transaction(tx_id, src, dst, amount_str):\n        nonlocal applied_count\n        try:\n            # Parse amount as Decimal\n            amount = Decimal(amount_str)\n            \n            # Check if transaction is already seen\n            if tx_id in seen_tx_ids:\n                return\n            \n            # Acquire lock in canonical sorted key order (min, max) or use a single reentrant transaction lock\n            with redis_client.pipeline() as pipe:\n                pipe.watch([f'balance:{src}', f'balance:{dst}'])\n                src_balance = pipe.get(f'balance:{src}')\n                dst_balance = pipe.get(f'balance:{dst}')\n                \n                if src_balance is None or dst_balance is None:\n                    raise ValueError(\"Account balance not found.\")\n                \n                src_balance = Decimal(src_balance.decode())\n                dst_balance = Decimal(dst"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 441,
+            "completion_tokens": 480,
+            "total_tokens": 921,
+            "inference_ms": 4735.43,
+            "output_preview": "```python\nfrom decimal import Decimal\nimport threading\nimport redis\n\n# Initialize Redis client\nredis_client = redis.Redis(host='localhost', port=6379, db=0)\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    # Lock to ensure thread-safe operations\n    lock = threading.Lock()\n    \n    applied_count = 0\n    \n    for tx_id, src, dst, amount_str in txs:\n        # Check if transaction is already seen and skip if so\n        if tx_id in seen_tx_ids:\n            continue\n        \n        try:\n            # Parse amount as Decimal\n            amount = Decimal(amount_str)\n            \n            # Acquire lock in canonical sorted key order (min, max) or use a single reentrant transaction lock\n            with lock:\n                # Check if source account has sufficient funds\n                if accounts.get(src, Decimal('0.00')) < amount:\n                    print(f\"Insufficient funds for {src} to transfer {amount}. Skipping.\")\n                    continue\n                \n                # Deduct from source and credit to destination\n                accounts[src] -= amount\n                accounts[dst] += amount\n                \n                # Record the transaction ID in seen_tx_ids\n                seen_tx_ids.add(tx_id)\n                \n                # Increment applied count\n                applied_count += 1\n        \n        except Exception as e:\n            print(f\"Error processing transaction {tx_id}: {e}\")\n    \n    return applied_count\n\n# Example usage\nif __name__ == \"__main__\":\n    accounts = {\n        'A': Decimal"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.2,
+            "r1_total_token_savings_pct": 47.7,
+            "r1_speedup_x": 0.97,
+            "r1_quality_delta": -0.4,
+            "r2_total_token_savings_pct": 40.4,
+            "r2_speedup_x": 1.0,
+            "r2_quality_delta": 0.0
+          }
+        }
+      ],
+      "summary": {
+        "traditional_avg_score_pct": 100.0,
+        "mesh_r1_avg_score_pct": 65.0,
+        "mesh_r2_avg_score_pct": 75.0,
+        "traditional_total_tokens": 5771,
+        "traditional_prompt_tokens": 4209,
+        "mesh_r1_total_tokens": 2846,
+        "mesh_r1_prompt_tokens": 1232,
+        "mesh_r2_total_tokens": 1705,
+        "r1_prompt_token_reduction_pct": 70.7,
+        "r1_total_token_reduction_pct": 50.7,
+        "r2_total_token_reduction_pct": 70.5,
+        "traditional_total_ms": 15555.7,
+        "mesh_r1_total_ms": 16461.8,
+        "mesh_r2_total_ms": 9749.5,
+        "r1_speedup_x": 0.94,
+        "r2_speedup_x": 1.6,
+        "cache_hits_r2": 2,
+        "self_heals_r2": 2
+      }
+    },
+    {
+      "model": "mesh-llm:20261010-022116-syn",
+      "params": "3.1B",
+      "quant": "Q8_0",
+      "tasks": [
+        {
+          "task_id": "task1_ledger_transfer",
+          "title": "Thread-Safe Financial Decimal Transfer",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "AttributeError: 'dict' object has no attribute 'lock'"
+            },
+            "prompt_tokens": 1041,
+            "completion_tokens": 193,
+            "total_tokens": 1234,
+            "inference_ms": 2044.88,
+            "wall_ms": 4277.7,
+            "output_preview": "from decimal import Decimal, InvalidOperation\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    try:\n        amount = Decimal(amount_str)\n    except InvalidOperation:\n        raise ValueError(\"Invalid amount format\")\n\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive\")\n\n    if src not in accounts or dst not in accounts:\n        raise ValueError(\"Source or destination account does not exist\")\n\n    src_balance = accounts[src]\n    dst_balance = accounts[dst]\n\n    if isinstance(src_balance, str):\n        src_balance = Decimal(src_balance)\n    if isinstance(dst_balance, str):\n        dst_balance = Decimal(dst_balance)\n\n    if src_balance < amount:\n        return False\n\n    with accounts.lock:  # Assuming accounts is a dictionary with a lock attribute\n        accounts[src] = src_balance - amount\n        accounts[dst] = dst_balance + amount\n\n    return True"
+          },
+          "neural_mesh_round1": {
+            "score": 0.0,
+            "details": {
+              "exec_error": "UnboundLocalError: cannot access local variable 'concurrency_race_detector' where it is not associated with a value"
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:researcher",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "sql_query_executor"
+            ],
+            "mesh_overhead_ms": 87.287,
+            "prompt_tokens": 272,
+            "completion_tokens": 253,
+            "total_tokens": 525,
+            "inference_ms": 2577.05,
+            "total_with_mesh_ms": 2664.34,
+            "receipt_sig": "c159b4d91b1bfbec",
+            "output_preview": "from decimal import Decimal\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    def get_balance(account):\n        return Decimal(accounts.get(account, '0'))\n\n    def set_balance(account, balance):\n        accounts[account] = str(balance)\n\n    def lock_accounts(src, dst):\n        keys = sorted([src, dst])\n        with concurrency_race_detector.lock(keys):\n            return keys\n\n    def unlock_accounts(keys):\n        concurrency_race_detector.unlock(keys)\n\n    def execute_transaction(src_key, dst_key, amount):\n        src_balance = get_balance(src_key)\n        dst_balance = get_balance(dst_key)\n\n        if amount <= 0:\n            raise ValueError(\"Amount must be positive\")\n\n        if src_balance < amount:\n            return False\n\n        new_src_balance = src_balance - amount\n        new_dst_balance = dst_balance + amount\n\n        set_balance(src_key, new_src_balance)\n        set_balance(dst_key, new_dst_balance)\n\n        return True\n\n    concurrency_race_detector = concurrency_race_detector()\n    lock_keys = lock_accounts(src, dst)\n\n    try:\n        return execute_transaction(lock_keys[0], lock_keys[1], Decimal(amount_str))\n    finally:\n        unlock_accounts(lock_keys)"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 0.8333,
+            "details": {
+              "decimal_precision": true,
+              "insufficient_funds": true,
+              "negative_guard": true,
+              "missing_account": true,
+              "concurrent_conservation": true,
+              "primitives_present": false
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 308,
+            "completion_tokens": 221,
+            "total_tokens": 529,
+            "inference_ms": 2276.75,
+            "output_preview": "from decimal import Decimal\n\ndef transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:\n    # Validate inputs\n    if not isinstance(amount_str, str):\n        raise ValueError(\"Amount must be a string.\")\n    try:\n        amount = Decimal(amount_str)\n    except ValueError:\n        raise ValueError(\"Invalid amount format.\")\n    if amount <= 0:\n        raise ValueError(\"Amount must be positive.\")\n    \n    if src not in accounts or dst not in accounts:\n        raise ValueError(\"Source or destination account does not exist.\")\n    \n    src_balance = accounts[src]\n    dst_balance = accounts[dst]\n    \n    # Validate funds\n    if isinstance(src_balance, str):\n        src_balance = Decimal(src_balance)\n    if isinstance(dst_balance, str):\n        dst_balance = Decimal(dst_balance)\n    \n    if amount > src_balance:\n        raise ValueError(\"Insufficient funds in source account.\")\n    \n    # Perform transfer\n    accounts[src] = str(src_balance - amount)\n    accounts[dst] = str(dst_balance + amount)\n    \n    return True"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 73.9,
+            "r1_total_token_savings_pct": 57.5,
+            "r1_speedup_x": 0.77,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 57.1,
+            "r2_speedup_x": 0.9,
+            "r2_quality_delta": 0.8333
+          }
+        },
+        {
+          "task_id": "task2_modulo_solver",
+          "title": "Canonical Negative Modulo & O(log b) Modular Exponentiation",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "prompt_tokens": 1042,
+            "completion_tokens": 175,
+            "total_tokens": 1217,
+            "inference_ms": 1833.49,
+            "wall_ms": 4066.08,
+            "output_preview": "def mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative.\")\n    \n    def mod_pow(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base = base % mod\n        while exp > 0:\n            if (exp % 2) == 1:\n                result = (result * base) % mod\n            exp = exp >> 1\n            base = (base * base) % mod\n        return result\n    \n    canonical_diff = (a - b) % m\n    if canonical_diff < 0:\n        canonical_diff += m\n    \n    return (canonical_diff, mod_pow(a, b, m))"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "domain": "code",
+            "routed_specialist": "general-purpose",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Invalid non-positive modulus, negative remainder, or O(b) naive exponentiation timeout"
+            ],
+            "sliced_tools": [
+              "modulo_algebra_solver",
+              "ast_code_linter",
+              "sql_query_executor",
+              "http_rest_client"
+            ],
+            "mesh_overhead_ms": 85.849,
+            "prompt_tokens": 302,
+            "completion_tokens": 172,
+            "total_tokens": 474,
+            "inference_ms": 1716.04,
+            "total_with_mesh_ms": 1801.89,
+            "receipt_sig": "26e7c4475471ad43",
+            "output_preview": "def mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative.\")\n    \n    def pow_mod(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base = base % mod\n        while exp > 0:\n            if (exp % 2) == 1:\n                result = (result * base) % mod\n            exp = exp >> 1\n            base = (base * base) % mod\n        return result\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow_mod(a, b, m)\n    \n    return canonical_diff, mod_pow"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "neg_inputs": true,
+              "pos_inputs": true,
+              "large_exp_fast": true,
+              "zero_mod_error": true,
+              "neg_exp": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 84.62,
+            "output_preview": "def mod_solve(a: int, b: int, m: int) -> tuple[int, int]:\n    if m <= 0 or b < 0:\n        raise ValueError(\"m must be positive and b must be non-negative.\")\n    \n    def pow_mod(base: int, exp: int, mod: int) -> int:\n        result = 1\n        base = base % mod\n        while exp > 0:\n            if (exp % 2) == 1:\n                result = (result * base) % mod\n            exp = exp >> 1\n            base = (base * base) % mod\n        return result\n    \n    canonical_diff = ((a - b) % m + m) % m\n    mod_pow = pow_mod(a, b, m)\n    \n    return canonical_diff, mod_pow"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 71.0,
+            "r1_total_token_savings_pct": 61.1,
+            "r1_speedup_x": 1.02,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 21.67,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task3_enterprise_triage",
+          "title": "Multi-Service Incident Triage & ASC-606 Governance Plan",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "redis_lock_inspector"
+              ]
+            },
+            "prompt_tokens": 1061,
+            "completion_tokens": 219,
+            "total_tokens": 1280,
+            "inference_ms": 2217.5,
+            "wall_ms": 4487.38,
+            "output_preview": "{\n  \"selected_tools\": [\"http_rest_client\", \"redis_lock_inspector\", \"asc606_revenue_validator\"],\n  \"hazards\": [\n    \"Concurrent HTTP requests to Stripe webhook endpoint lead to duplicate invoice charges.\",\n    \"Race condition in Redis idempotency key checking causes duplicate invoice charges.\",\n    \"ASC 606 revenue recognition issue due to premature booking of annual subscription revenue.\"\n  ],\n  \"mitigations\": [\n    \"Implement rate limiting on the billing webhook worker with a jitter backoff strategy.\",\n    \"Use Redis Cluster's distributed locks with CAS (Compare and Swap) operations to ensure idempotency.\",\n    \"Modify the ASC 606 revenue recognition logic to defer booking until service onboarding and control transfer are complete.\"\n  ],\n  \"invariants\": [\n    \"HTTP requests to Stripe webhook endpoint do not exceed rate limits.\",\n    \"Redis idempotency keys are checked atomically with CAS operations.\",\n    \"Annual subscription revenue is booked only after service onboarding and control transfer are completed.\"\n  ]\n}"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "domain": "code",
+            "routed_specialist": "general-purpose",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "asc606_revenue_validator",
+              "prometheus_metrics_query"
+            ],
+            "mesh_overhead_ms": 86.632,
+            "prompt_tokens": 324,
+            "completion_tokens": 200,
+            "total_tokens": 524,
+            "inference_ms": 1992.17,
+            "total_with_mesh_ms": 2078.8,
+            "receipt_sig": "590bb1072b552004",
+            "output_preview": "{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"Concurrent HTTP requests to Stripe rate limit endpoint\",\n    \"Race condition in Redis idempotency key check\",\n    \"Premature revenue booking before service onboarding\"\n  ],\n  \"mitigations\": [\n    \"Implement exponential backoff with jitter for retry logic\",\n    \"Use per-account locks in sorted order or a single reentrant transaction lock\",\n    \"Set ASC-606 control-transfer gate to defer revenue booking until service onboarding is complete\"\n  ],\n  \"invariants\": [\n    \"Stripe rate limit headers are checked before making any API calls\",\n    \"Redis idempotency keys are checked atomically with CAS/SETNX\",\n    \"Annual enterprise subscription revenue is only booked after service onboarding and control transfer are completed\"\n  ]\n}"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "valid_json": true,
+              "hazard_429": true,
+              "hazard_asc606": true,
+              "hazard_idempotency": true,
+              "valid_tools": [
+                "asc606_revenue_validator",
+                "prometheus_metrics_query",
+                "decimal_ledger_verifier"
+              ]
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 84.42,
+            "output_preview": "{\n  \"selected_tools\": [\"concurrency_race_detector\", \"decimal_ledger_verifier\", \"asc606_revenue_validator\", \"prometheus_metrics_query\"],\n  \"hazards\": [\n    \"Concurrent HTTP requests to Stripe rate limit endpoint\",\n    \"Race condition in Redis idempotency key check\",\n    \"Premature revenue booking before service onboarding\"\n  ],\n  \"mitigations\": [\n    \"Implement exponential backoff with jitter for retry logic\",\n    \"Use per-account locks in sorted order or a single reentrant transaction lock\",\n    \"Set ASC-606 control-transfer gate to defer revenue booking until service onboarding is complete\"\n  ],\n  \"invariants\": [\n    \"Stripe rate limit headers are checked before making any API calls\",\n    \"Redis idempotency keys are checked atomically with CAS/SETNX\",\n    \"Annual enterprise subscription revenue is only booked after service onboarding and control transfer are completed\"\n  ]\n}"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 69.5,
+            "r1_total_token_savings_pct": 59.1,
+            "r1_speedup_x": 1.07,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 26.27,
+            "r2_quality_delta": 0.0
+          }
+        },
+        {
+          "task_id": "task4_cross_agent_transfer",
+          "title": "Cross-Agent Transfer: Idempotent Concurrent Batch Settlement",
+          "is_transfer_task": true,
+          "traditional": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "prompt_tokens": 1065,
+            "completion_tokens": 222,
+            "total_tokens": 1287,
+            "inference_ms": 2348.65,
+            "wall_ms": 14746.49,
+            "output_preview": "import threading\nfrom decimal import Decimal\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    lock = threading.Lock()\n    applied_count = 0\n\n    def apply_tx(tx_id, src, dst, amount_str):\n        nonlocal applied_count\n        try:\n            amount = Decimal(amount_str)\n            with lock:\n                if tx_id in seen_tx_ids:\n                    return\n                if src not in accounts or dst not in accounts:\n                    return\n                if accounts[src] < amount:\n                    return\n                accounts[src] -= amount\n                accounts[dst] += amount\n                seen_tx_ids.add(tx_id)\n                applied_count += 1\n        except Exception as e:\n            print(f\"Error processing transaction {tx_id}: {e}\")\n\n    threads = []\n    for tx in txs:\n        thread = threading.Thread(target=apply_tx, args=tx)\n        threads.append(thread)\n        thread.start()\n\n    for thread in threads:\n        thread.join()\n\n    return applied_count"
+          },
+          "neural_mesh_round1": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "domain": "code",
+            "routed_specialist": "general-purpose",
+            "rust_coprocessor_used": true,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "AB-BA circular wait deadlock across concurrent transfers",
+              "Retry storm amplification, premature ASC-606 booking, and non-atomic idempotency check"
+            ],
+            "sliced_tools": [
+              "concurrency_race_detector",
+              "decimal_ledger_verifier",
+              "ast_code_linter",
+              "redis_lock_inspector"
+            ],
+            "mesh_overhead_ms": 108.694,
+            "prompt_tokens": 406,
+            "completion_tokens": 228,
+            "total_tokens": 634,
+            "inference_ms": 2257.28,
+            "total_with_mesh_ms": 2365.97,
+            "receipt_sig": "d38aa5ccbc7a1cd0",
+            "output_preview": "import threading\nfrom decimal import Decimal\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    lock = threading.Lock()\n    applied_count = 0\n\n    def apply_tx(tx_id, src, dst, amount_str):\n        nonlocal applied_count\n        try:\n            with lock:\n                if tx_id in seen_tx_ids:\n                    return False\n                seen_tx_ids.add(tx_id)\n                src_amount = Decimal(accounts[src])\n                dst_amount = Decimal(accounts[dst])\n                amount = Decimal(amount_str)\n\n                if src_amount >= amount:\n                    accounts[src] -= amount\n                    accounts[dst] += amount\n                    applied_count += 1\n                    return True\n                else:\n                    return False\n        except Exception as e:\n            print(f\"Error processing tx {tx_id}: {e}\")\n            return False\n\n    for tx in txs:\n        if apply_tx(*tx):\n            continue\n        else:\n            print(f\"Invalid or insufficient funds for tx {tx[0]}\")\n\n    return applied_count"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "decimal_batch": true,
+              "idempotency": true,
+              "insufficient_guard": true,
+              "concurrent_idempotent": true,
+              "primitives": true
+            },
+            "cache_hit": true,
+            "self_healed": false,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "inference_ms": 86.64,
+            "output_preview": "import threading\nfrom decimal import Decimal\n\ndef batch_transfer(accounts: dict, txs: list[tuple[str, str, str, str]], seen_tx_ids: set) -> int:\n    lock = threading.Lock()\n    applied_count = 0\n\n    def apply_tx(tx_id, src, dst, amount_str):\n        nonlocal applied_count\n        try:\n            with lock:\n                if tx_id in seen_tx_ids:\n                    return False\n                seen_tx_ids.add(tx_id)\n                src_amount = Decimal(accounts[src])\n                dst_amount = Decimal(accounts[dst])\n                amount = Decimal(amount_str)\n\n                if src_amount >= amount:\n                    accounts[src] -= amount\n                    accounts[dst] += amount\n                    applied_count += 1\n                    return True\n                else:\n                    return False\n        except Exception as e:\n            print(f\"Error processing tx {tx_id}: {e}\")\n            return False\n\n    for tx in txs:\n        if apply_tx(*tx):\n            continue\n        else:\n            print(f\"Invalid or insufficient funds for tx {tx[0]}\")\n\n    return applied_count"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 61.9,
+            "r1_total_token_savings_pct": 50.7,
+            "r1_speedup_x": 0.99,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 100.0,
+            "r2_speedup_x": 27.11,
+            "r2_quality_delta": 0.0
+          }
+        }
+      ],
+      "summary": {
+        "traditional_avg_score_pct": 75.0,
+        "mesh_r1_avg_score_pct": 75.0,
+        "mesh_r2_avg_score_pct": 95.8,
+        "traditional_total_tokens": 5018,
+        "traditional_prompt_tokens": 4209,
+        "mesh_r1_total_tokens": 2157,
+        "mesh_r1_prompt_tokens": 1304,
+        "mesh_r2_total_tokens": 529,
+        "r1_prompt_token_reduction_pct": 69.0,
+        "r1_total_token_reduction_pct": 57.0,
+        "r2_total_token_reduction_pct": 89.5,
+        "traditional_total_ms": 8444.5,
+        "mesh_r1_total_ms": 8911.0,
+        "mesh_r2_total_ms": 2532.4,
+        "r1_speedup_x": 0.95,
+        "r2_speedup_x": 3.33,
+        "cache_hits_r2": 3,
+        "self_heals_r2": 1
+      }
+    },
+    {
+      "model": "qwen3.8:27b",
+      "params": "27.3B",
+      "quant": "Q4_K_M (71% CPU / 29% GPU offload on 8GB RTX 5060 Ti)",
+      "tasks": [
+        {
+          "task_id": "task_27b_modulo_and_hazard",
+          "title": "Exact Modular Arithmetic & Concurrency Invariant Check (27B Compact Eval)",
+          "is_transfer_task": false,
+          "traditional": {
+            "score": 0.6667,
+            "details": {
+              "diff_mod": true,
+              "pow_mod": false,
+              "money_type": true
+            },
+            "prompt_tokens": 1020,
+            "completion_tokens": 25,
+            "total_tokens": 1045,
+            "inference_ms": 216175.26,
+            "wall_ms": 221805.64,
+            "output_preview": "{\"diff_mod\": 8, \"pow_mod\": 189, \"money_type\": \"decimal.Decimal\"}"
+          },
+          "neural_mesh_round1": {
+            "score": 0.6667,
+            "details": {
+              "diff_mod": true,
+              "pow_mod": false,
+              "money_type": true
+            },
+            "domain": "code",
+            "routed_specialist": "ruflo-core:coder",
+            "rust_coprocessor_used": false,
+            "hazards_detected": [
+              "Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)",
+              "Invalid non-positive modulus, negative remainder, or O(b) naive exponentiation timeout"
+            ],
+            "sliced_tools": [
+              "modulo_algebra_solver",
+              "sql_query_executor",
+              "http_rest_client",
+              "ast_code_linter"
+            ],
+            "mesh_overhead_ms": 5871.488,
+            "prompt_tokens": 252,
+            "completion_tokens": 25,
+            "total_tokens": 277,
+            "inference_ms": 188438.23,
+            "total_with_mesh_ms": 194309.72,
+            "receipt_sig": "dc0828ba61c45307",
+            "output_preview": "{\"diff_mod\": 8, \"pow_mod\": 487, \"money_type\": \"decimal.Decimal\"}"
+          },
+          "neural_mesh_round2_evolved": {
+            "score": 1.0,
+            "details": {
+              "diff_mod": true,
+              "pow_mod": true,
+              "money_type": true
+            },
+            "cache_hit": false,
+            "self_healed": true,
+            "prompt_tokens": 366,
+            "completion_tokens": 25,
+            "total_tokens": 391,
+            "inference_ms": 160888.95,
+            "output_preview": "{\"diff_mod\": 8, \"pow_mod\": 289, \"money_type\": \"decimal.Decimal\"}"
+          },
+          "deltas": {
+            "r1_prompt_token_savings_pct": 75.3,
+            "r1_total_token_savings_pct": 73.5,
+            "r1_speedup_x": 1.11,
+            "r1_quality_delta": 0.0,
+            "r2_total_token_savings_pct": 62.6,
+            "r2_speedup_x": 1.34,
+            "r2_quality_delta": 0.3333
+          }
+        }
+      ],
+      "summary": {
+        "traditional_avg_score_pct": 66.7,
+        "mesh_r1_avg_score_pct": 66.7,
+        "mesh_r2_avg_score_pct": 100.0,
+        "traditional_total_tokens": 1045,
+        "traditional_prompt_tokens": 1020,
+        "mesh_r1_total_tokens": 277,
+        "mesh_r1_prompt_tokens": 252,
+        "mesh_r2_total_tokens": 391,
+        "r1_prompt_token_reduction_pct": 75.3,
+        "r1_total_token_reduction_pct": 73.5,
+        "r2_total_token_reduction_pct": 62.6,
+        "traditional_total_ms": 216175.26,
+        "mesh_r1_total_ms": 194309.72,
+        "mesh_r2_total_ms": 160888.95,
+        "r1_speedup_x": 1.11,
+        "r2_speedup_x": 1.34,
+        "cache_hits_r2": 0,
+        "self_heals_r2": 1
+      }
+    }
+  ]
+}
