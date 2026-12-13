@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Cpu, Zap, ShieldCheck, GitBranch, BookOpen, Building2, Layers, ArrowUpRight, CheckCircle2 } from "lucide-react";
-import { BenchmarkPreviewStrip } from "@/components/BenchmarkPreviewStrip";
+import { FrontierSavingsExplorer } from "@/components/FrontierSavingsExplorer";
 import { CodeBlock } from "@/components/CodeBlock";
 
 const TRAIN_TARGETS = [
@@ -82,8 +82,8 @@ export default function NeuralMeshPage() {
               <strong className="text-white">Neural Mesh + Hebbwise</strong> fixes all six bottlenecks natively and plugs directly into LangChain&apos;s stack in 3 lines of code.
             </p>
             <div className="flex flex-wrap gap-4 pt-3">
-              <a href="#benchmarks" className="btn-primary-dark">
-                Inspect 7-Model Proof
+              <a href="#frontier-savings" className="btn-primary-dark">
+                Inspect Gemini 4 &amp; Claude 5.5 Savings
               </a>
               <a href="#trainer" className="btn-secondary-dark">
                 Custom Domain Agent Trainer <ArrowUpRight className="w-4 h-4" />
@@ -137,8 +137,8 @@ export default function NeuralMeshPage() {
         </div>
       </section>
 
-      {/* FULL INTERACTIVE 7-MODEL EMPIRICAL BENCHMARK PROOF */}
-      <BenchmarkPreviewStrip fullDetail={true} />
+      {/* FRONTIER MODEL SAVINGS PROOF (GEMINI 4 & CLAUDE 5.5) + DYNAMIC ROUTER */}
+      <FrontierSavingsExplorer showFullDetails={true} />
 
       {/* CUSTOM DOMAIN-TRAINED SELF-EVOLVING AGENT FACTORY (#f2faff light band) */}
       <section id="trainer" data-light-bg="true" className="bg-[#f2faff] text-[#030710] py-24 border-t border-[#dae1e6]">

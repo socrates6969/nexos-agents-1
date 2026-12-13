@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, Sparkles, ChevronDown, Play, Shield, Cpu, Zap } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Sparkles, ChevronDown, Play, Shield, Cpu, Zap, Lock } from "lucide-react";
 import type { ProductSpec } from "@/lib/site-data";
 import { CodeBlock } from "./CodeBlock";
 
@@ -213,12 +213,15 @@ export function ProductPageTemplate({ spec }: { spec: ProductSpec }) {
             </h1>
             <p className="text-[19px] text-[#e5f4ff]/85 leading-relaxed max-w-xl">{spec.subheadline}</p>
             <div className="flex flex-wrap items-center gap-4 pt-2">
-              <Link href={spec.primaryCta.href} className="btn-primary-dark">
-                {spec.primaryCta.label}
+              <Link href="/dashboard" className="btn-primary-dark">
+                <Lock className="w-4 h-4" /> Launch in Control Plane
               </Link>
-              <Link href={spec.secondaryCta.href} className="btn-secondary-dark">
-                {spec.secondaryCta.label} <ArrowUpRight className="w-4 h-4" />
+              <Link href="/pricing" className="btn-secondary-dark">
+                View Commercial Plans <ArrowUpRight className="w-4 h-4" />
               </Link>
+            </div>
+            <div className="font-mono text-[12.5px] text-[#99d3ff]/80">
+              Commercial license required · Included in Builder ($79/mo) &amp; Growth Team ($149/seat/mo)
             </div>
           </div>
 

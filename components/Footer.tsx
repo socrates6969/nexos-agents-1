@@ -100,15 +100,15 @@ export function Footer() {
             Get started with Nexos
           </h2>
           <div className="flex flex-wrap items-center gap-4 mt-8">
-            <Link href="/docs/langsmith/langsmith-setup-overview" className="btn-primary-dark">
-              Start building
+            <Link href="/dashboard" className="btn-primary-dark">
+              Launch Control Plane
             </Link>
-            <Link href="/pricing#calculator" className="btn-secondary-dark">
-              Get a demo
+            <Link href="/pricing" className="btn-secondary-dark">
+              View Plans &amp; Unlock
             </Link>
           </div>
           <p className="mt-6 text-[17px] text-[#cce9ff]/80 max-w-xl leading-relaxed">
-            Use Nexos, the self-evolving agent engineering platform powered by Neural Mesh, to build, observe, evaluate, govern, and continuously accelerate every agent in production.
+            Use Nexos, the self-evolving agent platform with Swarms, Hive-Minds, Dynamic LLM Routing across Gemini 4 &amp; Claude 5.5, and Neural Mesh memory.
           </p>
         </div>
       </div>
@@ -123,17 +123,17 @@ export function Footer() {
         <div>
           <h3 className="font-display text-[18px] font-normal text-[#7fc8ff] mb-5">Products</h3>
           <ul className="space-y-2.5 font-mono text-[13.5px] text-[#cce9ff]/75">
+            <li><Link href="/swarms" className="hover:text-white text-[#7fc8ff]">Decentralized Swarms</Link></li>
+            <li><Link href="/hive-mind" className="hover:text-white text-[#7fc8ff]">Queen-Worker Hive-Minds</Link></li>
+            <li><Link href="/llm-routing" className="hover:text-white text-[#7fc8ff]">Dynamic LLM Routing</Link></li>
+            <li><Link href="/dashboard" className="hover:text-white">Control Plane Dashboard</Link></li>
             <li><Link href="/langsmith/engine" className="hover:text-white">Nexos Engine</Link></li>
             <li><Link href="/langsmith/observability" className="hover:text-white">Nexos Observability</Link></li>
             <li><Link href="/langsmith/evaluation" className="hover:text-white">Nexos Evaluation</Link></li>
             <li><Link href="/langsmith/managed-agents" className="hover:text-white">Nexos Managed Agents</Link></li>
             <li><Link href="/langsmith/agent-server" className="hover:text-white">Nexos Agent Server</Link></li>
-            <li><Link href="/langsmith/fleet" className="hover:text-white">Nexos Fleet</Link></li>
             <li><Link href="/langsmith/sandboxes" className="hover:text-white">Nexos Sandboxes</Link></li>
             <li><Link href="/langsmith/llm-gateway" className="hover:text-white">Nexos LLM Gateway</Link></li>
-            <li><Link href="/deep-agents" className="hover:text-white">Deep Agents</Link></li>
-            <li><Link href="/langchain" className="hover:text-white">Nexos Core (LangChain)</Link></li>
-            <li><Link href="/langgraph" className="hover:text-white">Nexos Graph (LangGraph)</Link></li>
           </ul>
         </div>
 
@@ -155,10 +155,12 @@ export function Footer() {
         <div>
           <h3 className="font-display text-[18px] font-normal text-[#7fc8ff] mb-5">Platform & Pricing</h3>
           <ul className="space-y-2.5 font-mono text-[13.5px] text-[#cce9ff]/75">
-            <li><Link href="/pricing" className="hover:text-white">Plans & Pricing</Link></li>
-            <li><Link href="/pricing#calculator" className="hover:text-white">NSU Usage Calculator</Link></li>
+            <li><Link href="/pricing" className="hover:text-white">Commercial Plans &amp; Paywall</Link></li>
+            <li><Link href="/login" className="hover:text-white">Customer Sign In</Link></li>
+            <li><Link href="/signup" className="hover:text-white">Create Workspace Account</Link></li>
+            <li><Link href="/dashboard" className="hover:text-white">Control Plane Dashboard</Link></li>
+            <li><Link href="/pricing#calculator" className="hover:text-white">Frontier ROI Calculator</Link></li>
             <li><Link href="/neural-mesh#trainer" className="hover:text-white">Custom Domain Agent Trainer</Link></li>
-            <li><Link href="/docs/langsmith/langsmith-setup-overview" className="hover:text-white">Self-Hosted & Hybrid BYOC</Link></li>
             <li>
               <a
                 href="https://github.com/socrates6969/nexos-agents-1"
@@ -166,7 +168,7 @@ export function Footer() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 hover:text-white"
               >
-                GitHub Repository <ArrowUpRight className="w-3.5 h-3.5" />
+                GitHub Repository &amp; SDKs <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
             </li>
           </ul>

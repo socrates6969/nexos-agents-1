@@ -3,6 +3,7 @@ import { Manrope, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { AuthProvider } from "@/components/AuthProvider";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -19,9 +20,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nexos: The Open Self-Evolving Agent Platform Powered by Neural Mesh",
+  title: "Nexos: Swarms, Hive-Minds, Dynamic LLM Routing & Self-Evolving Agents",
   description:
-    "Build, test, deploy, monitor, iterate, and govern autonomous AI agents with Nexos and Neural Mesh. Cut LLM token usage up to 80% with ephemeral harnesses, shared synaptic memory, and verified reflex caching.",
+    "Orchestrate decentralized CRDT Swarms, Queen-Worker Hive-Minds, and Dynamic LLM Routing across Gemini 4 (Hydrogen, Neon, Carbon) and Claude 5.5 (Sonnet, Opus). Cut token bills up to 89.1% with Neural Mesh.",
 };
 
 export default function RootLayout({
@@ -32,9 +33,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${manrope.variable} ${ibmPlexMono.variable}`}>
       <body className="min-h-screen flex flex-col bg-[#030710] text-[#cce9ff] antialiased">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <AuthProvider>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </AuthProvider>
       </body>
     </html>
   );

@@ -1,0 +1,10 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexos-agents-sdk"
+version = "2.0.0"
+description = "Official Nexos Agents Python SDK: Swarms, Hive-Minds, Dynamic LLM Routing (Gemini 4 & Claude 5.5), and Neural Mesh"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
