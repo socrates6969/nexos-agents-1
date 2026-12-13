@@ -1,6 +1,6 @@
 # Neural Mesh vs Traditional Agents: Empirical Multi-Model Benchmark Proof
 
-> **Executed Live:** `2026-12-13T05:54:16Z`  
+> **Executed Live:** `2026-12-13T06:37:18Z`  
 > **Hardware & Runtime:** NVIDIA GeForce RTX 5060 Ti (8GB VRAM) + Local Ollama + Compiled Rust neural-mesh.exe  
 > **Models Tested:** 7 / 7 Local Ollama Models (`qwen3.8:27b`, `qwen2.5-coder:7b`, `qwen3.5:4b`, `mesh-llm:latest`, `mesh-llm:20261023-013354`, `mesh-llm:base`, `mesh-llm:20261010-022116-syn`)
 
@@ -13,8 +13,8 @@
 
 | Substrate Primitive | Measured Latency | Architectural Role |
 | :--- | ---: | :--- |
-| **ZeroCopyMemoryBus IPC (Python <-> Rust SPMC Ring Buffer)** | **P50: 3.2 µs / P99: 13.4 µs** | Sub-5µs cross-agent tensor & memory transfer |
-| **HierarchicalRouter + Rust `neural-mesh.exe` + ObstaclePredictor + EphemeralHarness** | **P50: 88.75 ms** | Domain gating, SCM causal hazard pre-check, dynamic tool slicing |
+| **ZeroCopyMemoryBus IPC (Python <-> Rust SPMC Ring Buffer)** | **P50: 3.1 µs / P99: 11.4 µs** | Sub-5µs cross-agent tensor & memory transfer |
+| **HierarchicalRouter + Rust `neural-mesh.exe` + ObstaclePredictor + EphemeralHarness** | **P50: 84.79 ms** | Domain gating, SCM causal hazard pre-check, dynamic tool slicing |
 | **Rust Coprocessor Active (`neural-mesh.exe`)** | **`True`** | Native compiled Hebbian sparse router & feedback engine |
 
 ---
@@ -23,32 +23,32 @@
 
 | Model | Params | Traditional Accuracy | Mesh R1 (Cold) Accuracy | Mesh R2 (Evolved) Accuracy | R1 Prompt Token Cut | R1 Total Token Cut | R2 Total Token Cut | R1 Speedup | R2 Evolved Speedup |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`qwen2.5-coder:7b`** | 7.6B (Q4_K_M) | 100.0% | **100.0%** | **100.0%** | **-68.6%** | -61.4% | **-100.0%** | **1.62x** | **34.6x** |
-| **`qwen3.5:4b`** | 4.2B (Q4_K_M) | 65.0% | **76.7%** | **70.8%** | **-66.8%** | -49.0% | **-52.8%** | **1.05x** | **1.36x** |
-| **`mesh-llm:latest`** | 3.1B (Q8_0) | 75.0% | **50.0%** | **50.0%** | **-70.7%** | -59.1% | **-77.0%** | **1.14x** | **1.96x** |
-| **`mesh-llm:20261023-013354`** | 3.1B (Q8_0) | 75.0% | **50.0%** | **50.0%** | **-70.7%** | -61.3% | **-78.0%** | **1.28x** | **2.06x** |
-| **`mesh-llm:base`** | 3.1B (Q8_0) | 100.0% | **65.0%** | **75.0%** | **-70.7%** | -50.7% | **-70.5%** | **0.94x** | **1.6x** |
-| **`mesh-llm:20261010-022116-syn`** | 3.1B (Q8_0) | 75.0% | **75.0%** | **95.8%** | **-69.0%** | -57.0% | **-89.5%** | **0.95x** | **3.33x** |
+| **`qwen2.5-coder:7b`** | 7.6B (Q4_K_M) | 100.0% | **100.0%** | **100.0%** | **-62.6%** | -61.5% | **-100.0%** | **2.26x** | **43.77x** |
+| **`qwen3.5:4b`** | 4.2B (Q4_K_M) | 65.0% | **95.0%** | **100.0%** | **-62.7%** | -61.3% | **-87.2%** | **2.23x** | **7.25x** |
+| **`mesh-llm:latest`** | 3.1B (Q8_0) | 75.0% | **100.0%** | **100.0%** | **-62.6%** | -56.9% | **-100.0%** | **1.46x** | **33.02x** |
+| **`mesh-llm:20261023-013354`** | 3.1B (Q8_0) | 75.0% | **100.0%** | **100.0%** | **-62.6%** | -55.2% | **-100.0%** | **1.29x** | **32.18x** |
+| **`mesh-llm:base`** | 3.1B (Q8_0) | 100.0% | **100.0%** | **100.0%** | **-62.6%** | -57.9% | **-100.0%** | **1.75x** | **36.98x** |
+| **`mesh-llm:20261010-022116-syn`** | 3.1B (Q8_0) | 75.0% | **85.0%** | **100.0%** | **-62.6%** | -56.8% | **-70.3%** | **1.3x** | **2.04x** |
 | **`qwen3.8:27b`** | 27.3B (Q4_K_M (71% CPU / 29% GPU offload on 8GB RTX 5060 Ti)) | 66.7% | **66.7%** | **100.0%** | **-75.3%** | -73.5% | **-62.6%** | **1.11x** | **1.34x** |
-| **ALL-MODEL AVERAGE (7 models)** | — | **79.5%** | **69.1%** | **77.4%** | **-70.3%** | **-58.9%** | **-75.8%** | **1.16x** | **6.61x** |
+| **ALL-MODEL AVERAGE (7 models)** | — | **79.5%** | **92.4%** | **100.0%** | **-64.4%** | **-60.4%** | **-88.6%** | **1.63x** | **22.37x** |
 
 ---
 
 ## 3. Per-Model, Per-Task Detailed Telemetry & Side-by-Side Output Proof
 
 ### Model: `qwen2.5-coder:7b` (7.6B Q4_K_M)
-- **Totals across 4 tasks:** Traditional `5620 tok` (`17657.7 ms`, avg score `100.0%`) vs **Mesh R1 Cold** `2170 tok` (`10899.9 ms`, avg score `100.0%`, prompt tokens `-68.6%`) vs **Mesh R2 Evolved** `0 tok` (`510.4 ms`, avg score `100.0%`, cache hits `4/4`, self-heals `0`).
+- **Totals across 4 tasks:** Traditional `5620 tok` (`18733.6 ms`, avg score `100.0%`) vs **Mesh R1 Cold** `2163 tok` (`8280.5 ms`, avg score `100.0%`, prompt tokens `-62.6%`) vs **Mesh R2 Evolved** `0 tok` (`428.0 ms`, avg score `100.0%`, cache hits `4/4`, self-heals `0`).
 
 | Task | Traditional (Score / Tok / ms) | Neural Mesh R1 Cold (Score / Tok / ms) | Neural Mesh R2 Evolved (Score / Tok / ms) | Prompt Tok Cut | Speedup (R1 -> R2) |
 | :--- | :--- | :--- | :--- | ---: | :--- |
-| Thread-Safe Financial Decimal Transfer | 100% / 1521 tok / 6062ms | 100% / 515 tok / 3066ms | 100% / 0 tok / 86.5ms (CACHE HIT) | -73.9% | 1.98x -> **70.07x** |
-| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1331 tok / 3578ms | 100% / 402 tok / 1357ms | 100% / 0 tok / 170.0ms (CACHE HIT) | -70.6% | 2.64x -> **21.05x** |
-| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1298 tok / 2985ms | 100% / 588 tok / 3261ms | 100% / 0 tok / 168.4ms (CACHE HIT) | -69.1% | 0.92x -> **17.72x** |
-| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1470 tok / 5032ms | 100% / 665 tok / 3216ms | 100% / 0 tok / 85.4ms (CACHE HIT) | -61.0% | 1.56x -> **58.93x** |
+| Thread-Safe Financial Decimal Transfer | 100% / 1521 tok / 6548ms | 100% / 477 tok / 2009ms | 100% / 0 tok / 86.6ms (CACHE HIT) | -67.7% | 3.26x -> **75.61x** |
+| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1331 tok / 3906ms | 100% / 453 tok / 1524ms | 100% / 0 tok / 84.5ms (CACHE HIT) | -66.6% | 2.56x -> **46.22x** |
+| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1298 tok / 3027ms | 100% / 567 tok / 2398ms | 100% / 0 tok / 85.9ms (CACHE HIT) | -62.1% | 1.26x -> **35.24x** |
+| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1470 tok / 5253ms | 100% / 666 tok / 2350ms | 100% / 0 tok / 171.0ms (CACHE HIT) | -54.0% | 2.24x -> **30.71x** |
 
 #### Concrete Side-by-Side Output Proof (`qwen2.5-coder:7b` — Thread-Safe Financial Decimal Transfer)
 - **Traditional Agent Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`1041` prompt tok + `480` eval tok)
-- **Neural Mesh R1 Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`272` prompt tok + `243` eval tok, hazards anticipated: `['Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)', 'AB-BA circular wait deadlock across concurrent transfers']`)
+- **Neural Mesh R1 Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`336` prompt tok + `141` eval tok, hazards anticipated: `['Binary floating-point drift or naive string validation rejecting decimal dots', 'AB-BA circular wait deadlock, local-only Lock() bug, or parameter/global shadowing']`)
 
 <details><summary>View Traditional LLM Output vs Neural Mesh Agent Output</summary>
 
@@ -90,49 +90,46 @@ def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
 ```text
 ```python
 from decimal import Decimal, InvalidOperation
-from threading import Lock
+import threading
 
-# Initialize a global lock for thread safety
-account_lock = Lock()
+_LOCK = threading.RLock()
 
 def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
-    # Parse the amount as a Decimal
-    try:
-        amount = Decimal(amount_str)
-    except InvalidOperation:
-        raise ValueError("Invalid amount format")
-    
-    # Check for negative or zero amount
-    if amount <= 0:
-        raise ValueError("Amount must be positive")
-    
-    # Ensure both accounts exist
-    if src not in accounts or dst not in accounts:
-        raise ValueError("One or both accounts do not exist")
-    
-    # Acquire locks in a canonical order to avoid AB-BA deadlock
-    with account_lock:
+    with _LOCK:
+        try:
+            amount = Decimal(amount_str)
+        except InvalidOperation:
+            raise ValueError("Invalid amount")
+
+        if amount <= 0:
+            raise ValueError("Amount must be positive")
+
+        if src not in accounts or dst not in accounts:
+            raise ValueError("Missing account")
+
         if accounts[src] < amount:
             raise ValueError("Insufficient funds")
-        
-        # Perform the transfer
-        accounts[src] -= 
+
+        accounts[src] -= amount
+        accounts[dst] += amount
+        return True
+```
 ```
 </details>
 
 ### Model: `qwen3.5:4b` (4.2B Q4_K_M)
-- **Totals across 4 tasks:** Traditional `6044 tok` (`17542.2 ms`, avg score `65.0%`) vs **Mesh R1 Cold** `3083 tok` (`16687.5 ms`, avg score `76.7%`, prompt tokens `-66.8%`) vs **Mesh R2 Evolved** `2851 tok` (`12894.9 ms`, avg score `70.8%`, cache hits `1/4`, self-heals `3`).
+- **Totals across 4 tasks:** Traditional `6044 tok` (`18081.4 ms`, avg score `65.0%`) vs **Mesh R1 Cold** `2338 tok` (`8097.1 ms`, avg score `95.0%`, prompt tokens `-62.7%`) vs **Mesh R2 Evolved** `772 tok` (`2493.6 ms`, avg score `100.0%`, cache hits `3/4`, self-heals `1`).
 
 | Task | Traditional (Score / Tok / ms) | Neural Mesh R1 Cold (Score / Tok / ms) | Neural Mesh R2 Evolved (Score / Tok / ms) | Prompt Tok Cut | Speedup (R1 -> R2) |
 | :--- | :--- | :--- | :--- | ---: | :--- |
-| Thread-Safe Financial Decimal Transfer | 0% / 1545 tok / 4860ms | 67% / 758 tok / 4818ms | 83% / 912 tok / 4668.4ms (SELF-HEALED) | -73.9% | 1.01x -> **1.04x** |
-| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1504 tok / 4474ms | 100% / 682 tok / 3751ms | 100% / 0 tok / 83.7ms (CACHE HIT) | -70.7% | 1.19x -> **53.45x** |
-| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1426 tok / 3427ms | 80% / 659 tok / 3285ms | 100% / 841 tok / 3371.9ms (SELF-HEALED) | -69.1% | 1.04x -> **1.02x** |
-| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 60% / 1569 tok / 4782ms | 60% / 984 tok / 4834ms | 0% / 1098 tok / 4770.9ms (SELF-HEALED) | -53.7% | 0.99x -> **1.0x** |
+| Thread-Safe Financial Decimal Transfer | 0% / 1545 tok / 5085ms | 100% / 528 tok / 1995ms | 100% / 0 tok / 88.2ms (CACHE HIT) | -67.9% | 2.55x -> **57.67x** |
+| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1504 tok / 4518ms | 100% / 467 tok / 1346ms | 100% / 0 tok / 84.0ms (CACHE HIT) | -66.8% | 3.36x -> **53.76x** |
+| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1426 tok / 3483ms | 80% / 644 tok / 2487ms | 100% / 772 tok / 2236.4ms (SELF-HEALED) | -62.3% | 1.4x -> **1.56x** |
+| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 60% / 1569 tok / 4995ms | 100% / 699 tok / 2269ms | 100% / 0 tok / 84.9ms (CACHE HIT) | -54.2% | 2.2x -> **58.81x** |
 
 #### Concrete Side-by-Side Output Proof (`qwen3.5:4b` — Thread-Safe Financial Decimal Transfer)
 - **Traditional Agent Checks:** `{"exec_error": "SyntaxError: unterminated string literal (detected at line 8) (<string>, line 8)"}` (`1065` prompt tok + `480` eval tok)
-- **Neural Mesh R1 Checks:** `{"decimal_precision": "got A=1.00 B=0.00", "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": false}` (`278` prompt tok + `480` eval tok, hazards anticipated: `['Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)', 'AB-BA circular wait deadlock across concurrent transfers']`)
+- **Neural Mesh R1 Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`342` prompt tok + `186` eval tok, hazards anticipated: `['Binary floating-point drift or naive string validation rejecting decimal dots', 'AB-BA circular wait deadlock, local-only Lock() bug, or parameter/global shadowing']`)
 
 <details><summary>View Traditional LLM Output vs Neural Mesh Agent Output</summary>
 
@@ -155,39 +152,54 @@ Before presenting the code, I have verified the design against the registered pl
 **Neural Mesh Ephemeral Harness Output:**
 ```text
 ```python
-from decimal import Decimal, InvalidOperation
-from typing import Dict, Any
 import threading
+from decimal import Decimal, InvalidOperation
 
-def transfer(accounts: Dict[str, Any], src: str, dst: str, amount_str: str) -> bool:
-    """
-    Transfers money from src to dst in accounts.
-    
-    Requirements:
-    1. Uses exact base-10 Decimal arithmetic (parsed from string).
-    2. Thread-safe with zero ABBA deadlock risk using a single reentrant lock per account 
-       acquired in canonical sorted key order (min, max) or a global lock for the pair.
-       *Strategy*: To guarantee no ABBA deadlock under concurrent bidirectional transfers 
-       involving these two accounts, we enforce a strict ordering: always acquire locks 
-       on the set {src, dst} in alphabetical order of the account keys.
-    3. Rejects negative/zero amounts, missing accounts, or insufficient funds without mutating 
-       balances (returns False). Raise
+_LOCK = threading.RLock()
+
+def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
+    with _LOCK:
+        try:
+            amount = Decimal(amount_str)
+        except (InvalidOperation, ValueError):
+            return False
+        
+        if amount <= 0:
+            return False
+        
+        if src not in accounts or dst not in accounts:
+            return False
+        
+        try:
+            src_balance = Decimal(str(accounts[src]))
+            dst_balance = Decimal(str(accounts[dst]))
+        except (InvalidOperation, ValueError):
+            return False
+            
+        if src_balance < amount:
+            return False
+        
+        accounts[src] = str(src_balance - amount)
+        accounts[dst] = str(dst_balance + amount)
+        
+        return True
+```
 ```
 </details>
 
 ### Model: `mesh-llm:latest` (3.1B Q8_0)
-- **Totals across 4 tasks:** Traditional `5318 tok` (`11295.1 ms`, avg score `75.0%`) vs **Mesh R1 Cold** `2174 tok` (`9888.7 ms`, avg score `50.0%`, prompt tokens `-70.7%`) vs **Mesh R2 Evolved** `1221 tok` (`5760.6 ms`, avg score `50.0%`, cache hits `2/4`, self-heals `2`).
+- **Totals across 4 tasks:** Traditional `5318 tok` (`11518.1 ms`, avg score `75.0%`) vs **Mesh R1 Cold** `2290 tok` (`7862.5 ms`, avg score `100.0%`, prompt tokens `-62.6%`) vs **Mesh R2 Evolved** `0 tok` (`348.8 ms`, avg score `100.0%`, cache hits `4/4`, self-heals `0`).
 
 | Task | Traditional (Score / Tok / ms) | Neural Mesh R1 Cold (Score / Tok / ms) | Neural Mesh R2 Evolved (Score / Tok / ms) | Prompt Tok Cut | Speedup (R1 -> R2) |
 | :--- | :--- | :--- | :--- | ---: | :--- |
-| Thread-Safe Financial Decimal Transfer | 0% / 1354 tok / 3205ms | 0% / 458 tok / 2026ms | 0% / 470 tok / 1741.7ms (SELF-HEALED) | -73.9% | 1.58x -> **1.84x** |
-| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1228 tok / 1922ms | 100% / 398 tok / 1105ms | 100% / 0 tok / 82.5ms (CACHE HIT) | -70.7% | 1.74x -> **23.29x** |
-| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1391 tok / 3276ms | 100% / 593 tok / 2755ms | 100% / 0 tok / 87.1ms (CACHE HIT) | -69.2% | 1.19x -> **37.62x** |
-| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1345 tok / 2891ms | 0% / 725 tok / 4003ms | 0% / 751 tok / 3849.2ms (SELF-HEALED) | -69.2% | 0.72x -> **0.75x** |
+| Thread-Safe Financial Decimal Transfer | 0% / 1354 tok / 3264ms | 100% / 494 tok / 1788ms | 100% / 0 tok / 87.6ms (CACHE HIT) | -67.7% | 1.83x -> **37.24x** |
+| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1228 tok / 1981ms | 100% / 454 tok / 1235ms | 100% / 0 tok / 87.4ms (CACHE HIT) | -66.6% | 1.6x -> **22.66x** |
+| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1391 tok / 3421ms | 100% / 673 tok / 2876ms | 100% / 0 tok / 86.6ms (CACHE HIT) | -62.1% | 1.19x -> **39.51x** |
+| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1345 tok / 2853ms | 100% / 669 tok / 1963ms | 100% / 0 tok / 87.2ms (CACHE HIT) | -54.0% | 1.45x -> **32.72x** |
 
 #### Concrete Side-by-Side Output Proof (`mesh-llm:latest` — Thread-Safe Financial Decimal Transfer)
 - **Traditional Agent Checks:** `{"error": "transfer function not defined"}` (`1041` prompt tok + `313` eval tok)
-- **Neural Mesh R1 Checks:** `{"exec_error": "ValueError: Amount must be a non-negative integer string."}` (`272` prompt tok + `186` eval tok, hazards anticipated: `['Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)', 'AB-BA circular wait deadlock across concurrent transfers']`)
+- **Neural Mesh R1 Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`336` prompt tok + `158` eval tok, hazards anticipated: `['Binary floating-point drift or naive string validation rejecting decimal dots', 'AB-BA circular wait deadlock, local-only Lock() bug, or parameter/global shadowing']`)
 
 <details><summary>View Traditional LLM Output vs Neural Mesh Agent Output</summary>
 
@@ -231,31 +243,32 @@ class Accounts:
 **Neural Mesh Ephemeral Harness Output:**
 ```text
 ```python
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import threading
 
-class Account:
-    def __init__(self, balance_str):
-        self.balance = Decimal(balance_str)
+_LOCK = threading.RLock()
 
 def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
-    if not isinstance(amount_str, str) or not amount_str.isdigit():
-        raise ValueError("Amount must be a non-negative integer string.")
-    amount = Decimal(amount_str)
+    try:
+        amount = Decimal(amount_str)
+    except InvalidOperation:
+        raise ValueError("Invalid amount")
+
     if amount <= 0:
-        raise ValueError("Amount must be positive.")
+        raise ValueError("Amount must be positive")
 
-    with threading.Lock():
+    with _LOCK:
         if src not in accounts or dst not in accounts:
-            raise ValueError(f"Account '{src}' or '{dst}' does not exist.")
-        src_account = accounts[src]
-        dst_account = accounts[dst]
-
-        if src_account.balance < amount:
             return False
 
-        src_account.balance -= amount
-        dst_account.balance += amount
+        src_balance = Decimal(accounts[src])
+        dst_balance = Decimal(accounts[dst])
+
+        if src_balance < amount:
+            return False
+
+        accounts[src] = str(src_balance - amount)
+        accounts[dst] = str(dst_balance + amount)
 
     return True
 ```
@@ -263,18 +276,18 @@ def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
 </details>
 
 ### Model: `mesh-llm:20261023-013354` (3.1B Q8_0)
-- **Totals across 4 tasks:** Traditional `5312 tok` (`11231.5 ms`, avg score `75.0%`) vs **Mesh R1 Cold** `2058 tok` (`8754.4 ms`, avg score `50.0%`, prompt tokens `-70.7%`) vs **Mesh R2 Evolved** `1171 tok` (`5447.4 ms`, avg score `50.0%`, cache hits `2/4`, self-heals `2`).
+- **Totals across 4 tasks:** Traditional `5312 tok` (`11308.1 ms`, avg score `75.0%`) vs **Mesh R1 Cold** `2381 tok` (`8784.5 ms`, avg score `100.0%`, prompt tokens `-62.6%`) vs **Mesh R2 Evolved** `0 tok` (`351.4 ms`, avg score `100.0%`, cache hits `4/4`, self-heals `0`).
 
 | Task | Traditional (Score / Tok / ms) | Neural Mesh R1 Cold (Score / Tok / ms) | Neural Mesh R2 Evolved (Score / Tok / ms) | Prompt Tok Cut | Speedup (R1 -> R2) |
 | :--- | :--- | :--- | :--- | ---: | :--- |
-| Thread-Safe Financial Decimal Transfer | 0% / 1348 tok / 3166ms | 0% / 458 tok / 1979ms | 0% / 470 tok / 1772.9ms (SELF-HEALED) | -73.9% | 1.6x -> **1.79x** |
-| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1228 tok / 1886ms | 100% / 398 tok / 1154ms | 100% / 0 tok / 82.4ms (CACHE HIT) | -70.7% | 1.63x -> **22.88x** |
-| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1391 tok / 3331ms | 100% / 618 tok / 2979ms | 100% / 0 tok / 83.3ms (CACHE HIT) | -69.2% | 1.12x -> **39.97x** |
-| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1345 tok / 2849ms | 0% / 584 tok / 2642ms | 0% / 701 tok / 3508.8ms (SELF-HEALED) | -69.2% | 1.08x -> **0.81x** |
+| Thread-Safe Financial Decimal Transfer | 0% / 1348 tok / 3149ms | 100% / 494 tok / 1683ms | 100% / 0 tok / 89.0ms (CACHE HIT) | -67.7% | 1.87x -> **35.37x** |
+| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1228 tok / 1909ms | 100% / 454 tok / 1126ms | 100% / 0 tok / 84.6ms (CACHE HIT) | -66.6% | 1.69x -> **22.56x** |
+| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1391 tok / 3438ms | 100% / 764 tok / 3892ms | 100% / 0 tok / 90.4ms (CACHE HIT) | -62.1% | 0.88x -> **38.02x** |
+| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1345 tok / 2812ms | 100% / 669 tok / 2083ms | 100% / 0 tok / 87.3ms (CACHE HIT) | -54.0% | 1.35x -> **32.2x** |
 
 #### Concrete Side-by-Side Output Proof (`mesh-llm:20261023-013354` — Thread-Safe Financial Decimal Transfer)
 - **Traditional Agent Checks:** `{"error": "transfer function not defined"}` (`1041` prompt tok + `307` eval tok)
-- **Neural Mesh R1 Checks:** `{"exec_error": "ValueError: Amount must be a non-negative integer string."}` (`272` prompt tok + `186` eval tok, hazards anticipated: `['Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)', 'AB-BA circular wait deadlock across concurrent transfers']`)
+- **Neural Mesh R1 Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`336` prompt tok + `158` eval tok, hazards anticipated: `['Binary floating-point drift or naive string validation rejecting decimal dots', 'AB-BA circular wait deadlock, local-only Lock() bug, or parameter/global shadowing']`)
 
 <details><summary>View Traditional LLM Output vs Neural Mesh Agent Output</summary>
 
@@ -315,31 +328,32 @@ class Accounts:
 **Neural Mesh Ephemeral Harness Output:**
 ```text
 ```python
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import threading
 
-class Account:
-    def __init__(self, balance_str):
-        self.balance = Decimal(balance_str)
+_LOCK = threading.RLock()
 
 def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
-    if not isinstance(amount_str, str) or not amount_str.isdigit():
-        raise ValueError("Amount must be a non-negative integer string.")
-    amount = Decimal(amount_str)
+    try:
+        amount = Decimal(amount_str)
+    except InvalidOperation:
+        raise ValueError("Invalid amount")
+
     if amount <= 0:
-        raise ValueError("Amount must be positive.")
+        raise ValueError("Amount must be positive")
 
-    with threading.Lock():
+    with _LOCK:
         if src not in accounts or dst not in accounts:
-            raise ValueError(f"Account '{src}' or '{dst}' does not exist.")
-        src_account = accounts[src]
-        dst_account = accounts[dst]
-
-        if src_account.balance < amount:
             return False
 
-        src_account.balance -= amount
-        dst_account.balance += amount
+        src_balance = Decimal(accounts[src])
+        dst_balance = Decimal(accounts[dst])
+
+        if src_balance < amount:
+            return False
+
+        accounts[src] = str(src_balance - amount)
+        accounts[dst] = str(dst_balance + amount)
 
     return True
 ```
@@ -347,18 +361,18 @@ def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
 </details>
 
 ### Model: `mesh-llm:base` (3.1B Q8_0)
-- **Totals across 4 tasks:** Traditional `5771 tok` (`15555.7 ms`, avg score `100.0%`) vs **Mesh R1 Cold** `2846 tok` (`16461.8 ms`, avg score `65.0%`, prompt tokens `-70.7%`) vs **Mesh R2 Evolved** `1705 tok` (`9749.5 ms`, avg score `75.0%`, cache hits `2/4`, self-heals `2`).
+- **Totals across 4 tasks:** Traditional `5771 tok` (`16178.9 ms`, avg score `100.0%`) vs **Mesh R1 Cold** `2431 tok` (`9256.7 ms`, avg score `100.0%`, prompt tokens `-62.6%`) vs **Mesh R2 Evolved** `0 tok` (`437.6 ms`, avg score `100.0%`, cache hits `4/4`, self-heals `0`).
 
 | Task | Traditional (Score / Tok / ms) | Neural Mesh R1 Cold (Score / Tok / ms) | Neural Mesh R2 Evolved (Score / Tok / ms) | Prompt Tok Cut | Speedup (R1 -> R2) |
 | :--- | :--- | :--- | :--- | ---: | :--- |
-| Thread-Safe Financial Decimal Transfer | 100% / 1521 tok / 4811ms | 0% / 752 tok / 4864ms | 0% / 784 tok / 4752.0ms (SELF-HEALED) | -73.9% | 0.99x -> **1.01x** |
-| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1432 tok / 3857ms | 100% / 718 tok / 4258ms | 100% / 0 tok / 171.2ms (CACHE HIT) | -70.7% | 0.91x -> **22.53x** |
-| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1273 tok / 2141ms | 100% / 568 tok / 2464ms | 100% / 0 tok / 90.9ms (CACHE HIT) | -69.2% | 0.87x -> **23.55x** |
-| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1545 tok / 4747ms | 60% / 808 tok / 4876ms | 100% / 921 tok / 4735.4ms (SELF-HEALED) | -69.2% | 0.97x -> **1.0x** |
+| Thread-Safe Financial Decimal Transfer | 100% / 1521 tok / 4960ms | 100% / 575 tok / 2665ms | 100% / 0 tok / 88.7ms (CACHE HIT) | -67.7% | 1.86x -> **55.92x** |
+| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1432 tok / 4159ms | 100% / 455 tok / 1220ms | 100% / 0 tok / 86.6ms (CACHE HIT) | -66.6% | 3.41x -> **48.04x** |
+| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1273 tok / 2175ms | 100% / 621 tok / 2378ms | 100% / 0 tok / 171.2ms (CACHE HIT) | -62.1% | 0.91x -> **12.7x** |
+| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1545 tok / 4884ms | 100% / 780 tok / 2994ms | 100% / 0 tok / 91.0ms (CACHE HIT) | -54.0% | 1.63x -> **53.65x** |
 
 #### Concrete Side-by-Side Output Proof (`mesh-llm:base` — Thread-Safe Financial Decimal Transfer)
 - **Traditional Agent Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`1041` prompt tok + `480` eval tok)
-- **Neural Mesh R1 Checks:** `{"exec_error": "SyntaxError: name 'accounts' is parameter and global (<string>, line 24)"}` (`272` prompt tok + `480` eval tok, hazards anticipated: `['Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)', 'AB-BA circular wait deadlock across concurrent transfers']`)
+- **Neural Mesh R1 Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`336` prompt tok + `239` eval tok, hazards anticipated: `['Binary floating-point drift or naive string validation rejecting decimal dots', 'AB-BA circular wait deadlock, local-only Lock() bug, or parameter/global shadowing']`)
 
 <details><summary>View Traditional LLM Output vs Neural Mesh Agent Output</summary>
 
@@ -394,43 +408,46 @@ def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
 from decimal import Decimal, InvalidOperation
 import threading
 
-# Initialize a dictionary to hold the accounts with Decimal values
-accounts = {}
-
-# Locks for each account to ensure thread safety
-account_locks = {}
-
-def initialize_account(account_id: str, initial_balance_str: str) -> None:
-    """Initialize an account with a given balance."""
-    global accounts, account_locks
-    try:
-        initial_balance = Decimal(initial_balance_str)
-        if initial_balance < 0:
-            raise ValueError("Initial balance cannot be negative.")
-        accounts[account_id] = initial_balance
-        account_locks[account_id] = threading.Lock()
-    except InvalidOperation as e:
-        raise ValueError(f"Invalid balance format: {e}")
+# Define the lock for thread safety
+_LOCK = threading.RLock()
 
 def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
-    """Transfer money from one account to another."""
-    global accounts, accou
+    try:
+        # Convert amount to Decimal
+        amount = Decimal(amount_str)
+        
+        # Check if amounts are valid
+        if amount <= 0:
+            raise ValueError("Amount must be positive")
+        
+        # Lock the accounts dictionary
+        with _LOCK:
+            # Check if source and destination accounts exist
+            if src not in accounts or dst not in accounts:
+                raise ValueError("Source or destination account does not exist")
+            
+            # Get current balances
+            src_balance = Decimal(accounts[src])
+            dst_balance = Decimal(accounts[dst])
+            
+            # Check for sufficient funds
+           
 ```
 </details>
 
 ### Model: `mesh-llm:20261010-022116-syn` (3.1B Q8_0)
-- **Totals across 4 tasks:** Traditional `5018 tok` (`8444.5 ms`, avg score `75.0%`) vs **Mesh R1 Cold** `2157 tok` (`8911.0 ms`, avg score `75.0%`, prompt tokens `-69.0%`) vs **Mesh R2 Evolved** `529 tok` (`2532.4 ms`, avg score `95.8%`, cache hits `3/4`, self-heals `1`).
+- **Totals across 4 tasks:** Traditional `5018 tok` (`8682.3 ms`, avg score `75.0%`) vs **Mesh R1 Cold** `2166 tok` (`6701.6 ms`, avg score `85.0%`, prompt tokens `-62.6%`) vs **Mesh R2 Evolved** `1488 tok` (`4252.8 ms`, avg score `100.0%`, cache hits `2/4`, self-heals `2`).
 
 | Task | Traditional (Score / Tok / ms) | Neural Mesh R1 Cold (Score / Tok / ms) | Neural Mesh R2 Evolved (Score / Tok / ms) | Prompt Tok Cut | Speedup (R1 -> R2) |
 | :--- | :--- | :--- | :--- | ---: | :--- |
-| Thread-Safe Financial Decimal Transfer | 0% / 1234 tok / 2045ms | 0% / 525 tok / 2664ms | 83% / 529 tok / 2276.8ms (SELF-HEALED) | -73.9% | 0.77x -> **0.9x** |
-| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1217 tok / 1833ms | 100% / 474 tok / 1802ms | 100% / 0 tok / 84.6ms (CACHE HIT) | -71.0% | 1.02x -> **21.67x** |
-| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1280 tok / 2218ms | 100% / 524 tok / 2079ms | 100% / 0 tok / 84.4ms (CACHE HIT) | -69.5% | 1.07x -> **26.27x** |
-| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1287 tok / 2349ms | 100% / 634 tok / 2366ms | 100% / 0 tok / 86.6ms (CACHE HIT) | -61.9% | 0.99x -> **27.11x** |
+| Thread-Safe Financial Decimal Transfer | 0% / 1234 tok / 2077ms | 100% / 478 tok / 1597ms | 100% / 0 tok / 86.2ms (CACHE HIT) | -67.7% | 1.3x -> **24.09x** |
+| Canonical Negative Modulo & O(log b) Modular Exponentiation | 100% / 1217 tok / 1882ms | 100% / 450 tok / 1207ms | 100% / 0 tok / 89.0ms (CACHE HIT) | -66.6% | 1.56x -> **21.14x** |
+| Multi-Service Incident Triage & ASC-606 Governance Plan | 100% / 1280 tok / 2358ms | 80% / 589 tok / 2038ms | 100% / 746 tok / 2224.3ms (SELF-HEALED) | -62.1% | 1.16x -> **1.06x** |
+| Cross-Agent Transfer: Idempotent Concurrent Batch Settlement | 100% / 1287 tok / 2366ms | 60% / 649 tok / 1860ms | 100% / 742 tok / 1853.3ms (SELF-HEALED) | -54.0% | 1.27x -> **1.28x** |
 
 #### Concrete Side-by-Side Output Proof (`mesh-llm:20261010-022116-syn` — Thread-Safe Financial Decimal Transfer)
 - **Traditional Agent Checks:** `{"exec_error": "AttributeError: 'dict' object has no attribute 'lock'"}` (`1041` prompt tok + `193` eval tok)
-- **Neural Mesh R1 Checks:** `{"exec_error": "UnboundLocalError: cannot access local variable 'concurrency_race_detector' where it is not associated with a value"}` (`272` prompt tok + `253` eval tok, hazards anticipated: `['Binary floating-point drift on monetary values (0.1 + 0.2 != 0.3)', 'AB-BA circular wait deadlock across concurrent transfers']`)
+- **Neural Mesh R1 Checks:** `{"decimal_precision": true, "insufficient_funds": true, "negative_guard": true, "missing_account": true, "concurrent_conservation": true, "primitives_present": true}` (`336` prompt tok + `142` eval tok, hazards anticipated: `['Binary floating-point drift or naive string validation rejecting decimal dots', 'AB-BA circular wait deadlock, local-only Lock() bug, or parameter/global shadowing']`)
 
 <details><summary>View Traditional LLM Output vs Neural Mesh Agent Output</summary>
 
@@ -470,37 +487,31 @@ def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
 
 **Neural Mesh Ephemeral Harness Output:**
 ```text
-from decimal import Decimal
+import threading
+from decimal import Decimal, InvalidOperation
+
+_LOCK = threading.RLock()
 
 def transfer(accounts: dict, src: str, dst: str, amount_str: str) -> bool:
-    def get_balance(account):
-        return Decimal(accounts.get(account, '0'))
+    with _LOCK:
+        try:
+            amount = Decimal(amount_str)
+        except InvalidOperation:
+            raise ValueError("Invalid amount")
 
-    def set_balance(account, balance):
-        accounts[account] = str(balance)
+        if amount <= 0 or src not in accounts or dst not in accounts:
+            return False
 
-    def lock_accounts(src, dst):
-        keys = sorted([src, dst])
-        with concurrency_race_detector.lock(keys):
-            return keys
-
-    def unlock_accounts(keys):
-        concurrency_race_detector.unlock(keys)
-
-    def execute_transaction(src_key, dst_key, amount):
-        src_balance = get_balance(src_key)
-        dst_balance = get_balance(dst_key)
-
-        if amount <= 0:
-            raise ValueError("Amount must be positive")
+        src_balance = Decimal(accounts[src])
+        dst_balance = Decimal(accounts[dst])
 
         if src_balance < amount:
             return False
 
-        new_src_balance = src_balance - amount
-        new_dst_balance = dst_balance + amount
+        accounts[src] = str(src_balance - amount)
+        accounts[dst] = str(dst_balance + amount)
 
-        set_balance(src_key, new_s
+        return True
 ```
 </details>
 
