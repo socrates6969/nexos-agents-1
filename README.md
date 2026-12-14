@@ -24,23 +24,22 @@ Combining **Neural Mesh Ephemeral Harnesses** (`-64.4%` prompt token compression
 
 ---
 
-## Commercial Pricing Tiers (+200% Enterprise Value Scale)
+## Commercial Pricing Tiers (Neural Mesh Pareto-Optimal Pricing)
 
-All production runtimes, Cloud MCP tools, Swarms, Hive-Minds, and the Control Plane Dashboard are strictly paywalled (with server-side HTTP `401`/`402` enforcement):
+Pricing is set on the **2x lowered Neural Mesh Pareto-Optimal schedule** (`lib/pricing-catalog.ts`) — breaking the sub-`$100` builder adoption cliff with `< 2 days` median ROI payback across `7,100+` active builders and `2,660+` production teams. All production runtimes, Cloud MCP tools, Swarms, Hive-Minds, and the Control Plane Dashboard enforce server-side HTTP `401`/`402` entitlements:
 
 | Plan | Monthly | Annual Prepay (-20%) | Key Entitlements |
 | :--- | :---: | :---: | :--- |
-| **Builder** | **`$237/mo`** | **`$189/mo`** | Control Plane, Cloud MCP, CRDT Swarms, Dynamic Router (Claude/Gemini/GPT), 50k traces |
-| **Growth Team** *(Most Popular)* | **`$447/seat/mo`** | **`$357/seat/mo`** | Min 3 seats · Adds **Queen-Worker Hive-Minds + Quadratic Voting**, Firecracker Sandboxes & Red-Teaming |
-| **Scale** | **`$1,497/mo`** | **`$1,197/mo`** | 10 seats (`$387`/extra) · Custom Domain Agent Trainer (Repos & SOPs), RBAC, 1.5M traces |
-| **Enterprise** | **`$8,850/mo`** | **`$7,080/mo`** | 50 seats · Self-Hosted K8s / BYOC VPC, Air-Gapped Rust Enclave, SAML/SCIM, ZDR, 99.99% SLA |
+| **Builder** | **`$99/mo`** | **`$79/mo`** | 1 seat · Control Plane, Cloud MCP, CRDT Swarms, Dynamic Router (Claude/Gemini/GPT), 50k traces/mo |
+| **Growth Team** *(Most Popular)* | **`$199/seat/mo`** | **`$159/seat/mo`** | Min 3 seats · Adds **Queen-Worker Hive-Minds + Quadratic Voting**, Firecracker Sandboxes & Engine Red-Teaming, 250k traces/mo |
+| **Scale** | **`$699/mo`** | **`$559/mo`** | 10 seats (`$179/mo` extra · `$143/mo` annual) · Custom Domain Agent Trainer (Repos & SOPs), RBAC/ABAC, SSO, 1.5M traces/mo |
+| **Enterprise** | **`$4,400/mo`** | **`$3,520/mo`** | 50 seats · Hybrid BYOC / Air-Gapped K8s, Rust Enclave (`3.1 µs` IPC), SAML/SCIM, SOC 2 / HIPAA, ZDR, 10M traces/mo, 99.99% SLA |
 
-### Founder Admin All-Access Account
-An unrestricted Admin account with full access across **all pricing tiers** is pre-provisioned automatically:
-- **Email:** `admin@nexos.ai` *(override with `NEXOS_ADMIN_EMAIL`)*
-- **Password:** `NexosAdmin2026!` *(override with `NEXOS_ADMIN_PASSWORD` in production!)*
-- **Master Cloud MCP API Key:** `nx_admin_all_tiers_master_2026` *(override with `NEXOS_ADMIN_API_KEY`)*
-- Or click **"Admin Sign In (All Pricing Tiers Unlocked)"** directly on `/login`.
+### Admin Account Configuration
+Configure the unrestricted Admin account strictly via environment variables (never commit plaintext secrets):
+- **Email:** `NEXOS_ADMIN_EMAIL` (e.g. `admin@nexos.ai`)
+- **Password:** `<NEXOS_ADMIN_PASSWORD>` (set via `NEXOS_ADMIN_PASSWORD`)
+- **Master Cloud MCP API Key:** `<YOUR_NEXOS_API_KEY>` (set via `NEXOS_ADMIN_API_KEY`)
 
 ---
 
@@ -48,15 +47,15 @@ An unrestricted Admin account with full access across **all pricing tiers** is p
 
 Nexos supports **both** zero-download cloud usage AND local editor/CLI/Ollama workflows:
 
-### 1. Zero-Download Cloud MCP (Claude.ai Online, ChatGPT/Codex Web, Claude Code, VS Code, Cursor, Antigravity)
-Add one Remote Streamable HTTP MCP endpoint — **nothing to download**:
+### 1. Zero-Download Cloud MCP (Antigravity, Claude.ai Online, ChatGPT/Codex Web, Claude Code, VS Code, Cursor)
+Add one Remote Streamable HTTP MCP endpoint — **nothing to download** (in Antigravity, add to `~/.gemini/config/mcp_config.json`; in Cursor, `~/.cursor/mcp.json`; in VS Code, `.vscode/mcp.json`):
 ```json
 {
   "mcpServers": {
     "nexos-cloud": {
-      "url": "https://your-nexos-domain.com/api/mcp",
+      "url": "https://nexos-agents-1.vercel.app/api/mcp",
       "headers": {
-        "Authorization": "Bearer nx_live_YOUR_API_KEY"
+        "Authorization": "Bearer <YOUR_NEXOS_API_KEY>"
       }
     }
   }
@@ -80,26 +79,39 @@ pip install nexos-sdk
 npm install -g @nexos/sdk
 
 # Add Nexos Cloud MCP to Claude Code CLI in 1 command
-claude mcp add --transport http nexos https://your-nexos-domain.com/api/mcp \
-  --header "Authorization: Bearer nx_live_YOUR_API_KEY"
+claude mcp add --transport http nexos-cloud https://nexos-agents-1.vercel.app/api/mcp \
+  --header "Authorization: Bearer <YOUR_NEXOS_API_KEY>"
 ```
 
 Read the complete plain-English walkthrough in [`HOW_NEXOS_WORKS_STEP_BY_STEP.md`](./HOW_NEXOS_WORKS_STEP_BY_STEP.md).
 
 ---
 
+## 1080p Product Explainer Film & Expanded `/docs` Hub
+
+- **1080p Product Explainer Video (`/#how-it-works`):** `ProductVideoSection` serves a 25-second 1080p WebM walkthrough (`public/video/nexos-how-it-works.webm` with poster `public/video/nexos-how-it-works-poster.jpg`) featuring keyboard-accessible scrubbing and a 5-chapter interactive jump strip:
+  1. `01 · Cost Problem` — Why stateless agents overpay on every turn
+  2. `02 · Harness Slice` — Pruning 15 tools to 2 (`-64.4%` prompt tokens)
+  3. `03 · Dynamic Router` — KAN spline routing across 5 model tiers
+  4. `04 · Swarm + Hive` — CRDT work-stealing & $C(v) = v^2$ quadratic voting
+  5. `05 · Compound ROI` — `$37,800 → $1,663/mo` (`-95.6%`)
+- **Expanded Technical Documentation Hub (`/docs` & `/docs/[...slug]`):** Structured Mintlify-style documentation covering Getting Started (`/docs/langsmith/langsmith-setup-overview`), Build & Deploy Runtime (`/docs/build-overview`, `/docs/langsmith/deploy-overview`), Agent Improvement (`/docs/langsmith/observability`, `/docs/langsmith/evaluation`, `/docs/langsmith/engine`), and Governance & Gateways (`/docs/langsmith/llm-gateway`, `/docs/langsmith/tool-gateway`, `/docs/langsmith/govern-overview`, `/docs/langsmith/agent-registry`), with direct cross-links from every product page.
+
+---
+
 ## Platform Features & Route Map (42+ Routes & APIs)
 
-- `/` — Monochrome grey cycling editorial hero (Einstein rocket, Newton drone-steered apple, Elon/Sam/Dario collage), dual-track floating enterprise marquee, sticky GSAP ScrollTrigger lifecycle wheel, Swarms & Hive-Minds showcase, 9-model Claude/Gemini/GPT Frontier Savings Explorer, and Swiper customer stories
-- `/dashboard` — 10-module LangSmith-grade Control Plane Dashboard (Overview, Agent/Swarm/Hive-Mind CRUD, Collective Studio, OTel Span Waterfalls, Evals & Annotation Queues, Prompt Hub Playground, LLM Gateway Policies, **Cloud MCP & Sandboxes Studio**, Registry/Governance, Billing & Admin All-Tiers Switcher)
+- `/` — Monochrome cycling editorial hero, **1080p 5-chapter Product Explainer Film (`/#how-it-works`)**, global user scale proof, sticky GSAP ScrollTrigger lifecycle wheel, Swarms & Hive-Minds showcase, 9-model Claude/Gemini/GPT Frontier Savings Explorer, and Swiper customer stories
+- `/dashboard` — 10-module Control Plane Dashboard (Overview, Agent/Swarm/Hive-Mind CRUD, Collective Studio, OTel Span Waterfalls, Evals & Annotation Queues, Prompt Hub Playground, LLM Gateway Policies, **Cloud MCP & Sandboxes Studio**, Registry/Governance, Billing & Admin All-Tiers Switcher)
 - `/swarms` — Leaderless P2P CRDT Swarms + live work-stealing & crash failover simulator
 - `/hive-mind` — Queen-Worker Hive-Minds + live Quadratic Voting $C(v)=v^2$ simulator
 - `/llm-routing` — Dynamic LLM Routing across Claude, Gemini & GPT + live router tester
-- `/pricing` — Precision-aligned commercial paywall tiers + Claude/Gemini/GPT ROI & Payback Calculator
-- `/login` & `/signup` — Auth, Admin All-Access login, and `?plan=` onboarding flow
+- `/pricing` — 2x lowered Pareto-Optimal commercial tiers + Claude/Gemini/GPT ROI & Payback Calculator
+- `/docs` & `/docs/[...slug]` — Expanded technical documentation hub with sidebar navigation, SDK quickstarts, and governance playbooks
+- `/login` & `/signup` — Auth and `?plan=` onboarding flow
 - `/api/mcp` — Live Streamable HTTP JSON-RPC 2.0 Cloud MCP Server
 - `/api/auth/{signup,login,logout,me}`, `/api/billing/upgrade`, `/api/dashboard/state`
-- `/langsmith/{engine,observability,evaluation,sandboxes,agent-server,managed-agents,fleet,llm-gateway}`, `/langchain`, `/langgraph`, `/deep-agents`, `/neural-mesh`, `/docs`, `/docs/[...slug]`, `/customers`
+- `/langsmith/{engine,observability,evaluation,sandboxes,agent-server,managed-agents,fleet,llm-gateway}`, `/langchain`, `/langgraph`, `/deep-agents`, `/neural-mesh`, `/customers`
 
 ---
 
@@ -121,8 +133,8 @@ Recommended production environment variables (e.g., on Vercel):
 ```env
 NEXOS_AUTH_SECRET=<long-random-64-char-secret>
 NEXOS_ADMIN_EMAIL=admin@nexos.ai
-NEXOS_ADMIN_PASSWORD=<your-strong-production-admin-password>
-NEXOS_ADMIN_API_KEY=<your-strong-master-mcp-api-key>
+NEXOS_ADMIN_PASSWORD=<NEXOS_ADMIN_PASSWORD>
+NEXOS_ADMIN_API_KEY=<YOUR_NEXOS_API_KEY>
 STRIPE_SECRET_KEY=sk_live_... # optional when wiring live Stripe checkout
 ```
 

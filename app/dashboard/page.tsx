@@ -4,10 +4,13 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  BookOpen,
   Bot,
   Box,
+  Check,
   CheckCircle2,
   Coins,
+  Copy,
   CreditCard,
   Crown,
   FlaskConical,
@@ -29,6 +32,15 @@ import {
   Zap,
 } from "lucide-react";
 import { PaywallGate, PlanTier, useAuth } from "@/components/AuthProvider";
+import { PAID_TIER_LIST, PRICING_TIERS, PaidPlanTier } from "@/lib/pricing-catalog";
+
+const PLAN_RANK: Record<PlanTier, number> = {
+  free_locked: 0,
+  builder: 1,
+  growth: 2,
+  scale: 3,
+  enterprise: 4,
+};
 
 interface AgentRecord {
   id: string;
@@ -335,20 +347,95 @@ function DashboardWorkspace() {
     });
   };
 
-  const handleUpgrade = async (plan: Exclude<PlanTier, "free_locked">) => {
+  const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">(
+    user?.billingCycle === "monthly" ? "monthly" : "annual"
+  );
+
+  useEffect(() => {
+    if (user?.billingCycle === "monthly" || user?.billingCycle === "annual") {
+      setBillingCycle(user.billingCycle);
+    }
+  }, [user?.billingCycle]);
+
+  const handleUpgrade = async (
+    plan: PaidPlanTier,
+    cycle: "annual" | "monthly" = billingCycle
+  ) => {
+    const prevPlan = user?.plan ?? "free_locked";
+    const prevCycle = user?.billingCycle ?? "annual";
+    const tierMeta = PRICING_TIERS[plan];
     setMutating(true);
-    const res = await upgradePlan(plan, "annual");
-    await refresh();
-    setMutating(false);
-    if (res.ok) {
-      setBannerMsg({ type: "ok", text: `Workspace upgraded to ${plan.toUpperCase()} tier! All entitlements active.` });
-    } else {
-      setBannerMsg({ type: "err", text: res.error || "Upgrade failed." });
+    setBannerMsg(null);
+    try {
+      const res = await upgradePlan(plan, cycle);
+      await refresh();
+      if (res.ok) {
+        if (prevPlan === plan && prevCycle !== cycle) {
+          setBannerMsg({
+            type: "ok",
+            text: `Billing cycle updated to ${cycle} on ${tierMeta.name}.`,
+          });
+        } else if (PLAN_RANK[prevPlan] > PLAN_RANK[plan]) {
+          setBannerMsg({
+            type: "ok",
+            text: `Workspace downgraded to ${tierMeta.name} (${cycle}). Entitlements updated.`,
+          });
+        } else {
+          setBannerMsg({
+            type: "ok",
+            text: `Workspace upgraded to ${tierMeta.name} (${cycle})! All entitlements active.`,
+          });
+        }
+      } else {
+        setBannerMsg({ type: "err", text: res.error || "Unable to update subscription." });
+      }
+    } catch {
+      setBannerMsg({ type: "err", text: "Network error while updating subscription. Please try again." });
+    } finally {
+      setMutating(false);
     }
   };
 
   const [mcpTestOutput, setMcpTestOutput] = useState<string | null>(null);
   const [mcpRunning, setMcpRunning] = useState(false);
+  const [mcpOrigin, setMcpOrigin] = useState("https://nexos-agents-1.vercel.app");
+  const [copiedSnippet, setCopiedSnippet] = useState<"json" | "cli" | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.origin && !window.location.origin.startsWith("http://localhost")) {
+      setMcpOrigin(window.location.origin);
+    }
+  }, []);
+
+  const mcpEndpointUrl = `${mcpOrigin}/api/mcp`;
+  const activeApiKey = user?.apiKeyFull || user?.apiKeyPreview || "nx_live_...";
+  const mcpJsonSnippet = `{
+  "mcpServers": {
+    "nexos-cloud": {
+      "url": "${mcpEndpointUrl}",
+      "headers": {
+        "Authorization": "Bearer ${activeApiKey}"
+      }
+    }
+  }
+}`;
+  const mcpCliSnippet = `# 1. Add Hosted Cloud MCP to Claude Code CLI (zero downloads)
+claude mcp add --transport http nexos-cloud ${mcpEndpointUrl} \\
+  --header "Authorization: Bearer ${user?.apiKeyFull || "nx_live_..."}"
+
+# 2. Optional local SDKs for Python / Ollama / TypeScript scripts
+pip install nexos-sdk
+npm install -g @nexos/sdk`;
+
+  const copySnippet = async (kind: "json" | "cli", text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSnippet(kind);
+      setTimeout(() => setCopiedSnippet(null), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
 
   const testCloudMcp = async (toolName: string, args: Record<string, unknown>) => {
     setMcpRunning(true);
@@ -396,6 +483,12 @@ function DashboardWorkspace() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/docs/cloud-mcp"
+            className="btn-secondary-dark !py-2.5 !px-3.5"
+          >
+            <BookOpen className="w-4 h-4 text-[#7fc8ff]" /> Docs
+          </Link>
           <button
             type="button"
             onClick={() => {
@@ -1159,36 +1252,61 @@ function DashboardWorkspace() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="rounded-xl bg-[#070b14] border border-[#2f4b68] p-4 space-y-2">
-                    <div className="font-mono text-[12px] text-[#7fc8ff] font-semibold">
-                      OPTION A · CLOUD MCP (Zero Download — Claude.ai, ChatGPT/Codex Web, Antigravity, VS Code, Claude Code)
+                  <div className="rounded-xl bg-[#070b14] border border-[#2f4b68] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-mono text-[12px] text-[#7fc8ff] font-semibold">
+                        OPTION A · CLOUD MCP (Zero Download — Antigravity, Cursor, VS Code, Claude.ai, ChatGPT Web)
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copySnippet("json", mcpJsonSnippet)}
+                        className="inline-flex items-center gap-1.5 font-mono text-[11.5px] px-2.5 py-1 rounded bg-[#161f34] border border-[#2f4b68] text-[#cce9ff] hover:border-[#7fc8ff] shrink-0"
+                      >
+                        {copiedSnippet === "json" ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-[#a6f4c5]" /> Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" /> Copy JSON
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="text-[12px] font-mono text-[#cce9ff]/70 leading-relaxed">
+                      Antigravity: paste into <span className="text-white">~/.gemini/config/mcp_config.json</span> (or Additional Options → MCP Servers) · Cursor: <span className="text-white">~/.cursor/mcp.json</span> · VS Code: <span className="text-white">.vscode/mcp.json</span>
                     </div>
                     <pre className="text-[12.5px] font-mono text-[#e5f4ff] overflow-x-auto leading-relaxed">
-{`{
-  "mcpServers": {
-    "nexos-cloud": {
-      "url": "https://your-nexos-domain.com/api/mcp",
-      "headers": {
-        "Authorization": "Bearer ${user?.apiKeyFull || user?.apiKeyPreview || "nx_live_..."}"
-      }
-    }
-  }
-}`}
+                      {mcpJsonSnippet}
                     </pre>
                   </div>
 
-                  <div className="rounded-xl bg-[#070b14] border border-[#2f4b68] p-4 space-y-2">
-                    <div className="font-mono text-[12px] text-[#a6f4c5] font-semibold">
-                      OPTION B · LOCAL EDITORS, CLI &amp; LOCAL OLLAMA (PyPI + npm)
+                  <div className="rounded-xl bg-[#070b14] border border-[#2f4b68] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-mono text-[12px] text-[#a6f4c5] font-semibold">
+                        OPTION B · CLAUDE CODE CLI, CODEX CLI &amp; LOCAL OLLAMA (PyPI + npm)
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copySnippet("cli", mcpCliSnippet)}
+                        className="inline-flex items-center gap-1.5 font-mono text-[11.5px] px-2.5 py-1 rounded bg-[#161f34] border border-[#2f4b68] text-[#cce9ff] hover:border-[#a6f4c5] shrink-0"
+                      >
+                        {copiedSnippet === "cli" ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-[#a6f4c5]" /> Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" /> Copy CLI
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="text-[12px] font-mono text-[#cce9ff]/70 leading-relaxed">
+                      Live endpoint: <span className="text-[#a6f4c5]">{mcpEndpointUrl}</span> (Streamable HTTP · JSON-RPC 2.0)
                     </div>
                     <pre className="text-[12.5px] font-mono text-[#e5f4ff] overflow-x-auto leading-relaxed">
-{`# 1. Install SDK via PyPI or npm
-pip install nexos-sdk
-npm install -g @nexos/sdk
-
-# 2. Add to Claude Code CLI or Codex CLI
-claude mcp add --transport http nexos https://your-nexos-domain.com/api/mcp \\
-  --header "Authorization: Bearer ${user?.apiKeyFull || "nx_live_..."}"`}
+                      {mcpCliSnippet}
                     </pre>
                   </div>
                 </div>
@@ -1340,55 +1458,139 @@ claude mcp add --transport http nexos https://your-nexos-domain.com/api/mcp \\
                   </div>
                   <div className="p-4 rounded-xl bg-[#070b14] border border-[#2f4b68]">
                     <div className="text-[#cce9ff]/60 text-[12px]">ACTIVE COMMERCIAL PLAN</div>
-                    <div className="text-[#a6f4c5] text-[15px] mt-1 uppercase">
-                      {user?.isAdmin ? "ADMIN MASTER · ALL TIERS UNLOCKED" : `${user?.plan} · ${user?.billingCycle}`} ({user?.seats} seat{user?.seats === 1 ? "" : "s"})
+                    <div className="text-[#a6f4c5] text-[15px] mt-1">
+                      {user?.isAdmin
+                        ? "ADMIN MASTER · ALL TIERS UNLOCKED"
+                        : `${
+                            user && user.plan !== "free_locked"
+                              ? PRICING_TIERS[user.plan].name
+                              : user?.plan ?? "Free"
+                          } · ${user?.billingCycle}`}{" "}
+                      ({user?.seats} seat{user?.seats === 1 ? "" : "s"})
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-display text-[22px] font-semibold text-white">
-                    {user?.isAdmin ? "Admin All-Tiers Switcher (Instant Access to Every Tier)" : "Upgrade Subscription Tier"}
-                  </h3>
-                  {user?.isAdmin && (
-                    <span className="font-mono text-[12px] text-[#a6f4c5]">Admin keeps 100% entitlements in every tier</span>
-                  )}
+              <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-[22px] font-semibold text-white">
+                      {user?.isAdmin ? "Admin All-Tiers Switcher" : "Manage Plan & Billing Cycle"}
+                    </h3>
+                    <div className="font-mono text-[12px] text-[#cce9ff]/70 mt-0.5">
+                      {user?.isAdmin
+                        ? "Admin retains 100% entitlements across every tier · 2× lowered pricing"
+                        : "2× lowered pricing · Switch tiers or billing cycle anytime"}
+                    </div>
+                  </div>
+
+                  {/* Monthly / Annual Billing Cycle Toggle */}
+                  <div className="inline-flex items-center rounded-xl bg-[#070b14] border border-[#2f4b68] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setBillingCycle("annual")}
+                      className={`px-3 py-1.5 rounded-lg font-mono text-[12px] transition-all flex items-center gap-1.5 ${
+                        billingCycle === "annual"
+                          ? "bg-[#7fc8ff] text-[#030710] font-semibold"
+                          : "text-[#cce9ff]/75 hover:text-white"
+                      }`}
+                    >
+                      <span>Annual</span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#027a48] text-white text-[10px] font-semibold">
+                        -20%
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBillingCycle("monthly")}
+                      className={`px-3 py-1.5 rounded-lg font-mono text-[12px] transition-all ${
+                        billingCycle === "monthly"
+                          ? "bg-[#7fc8ff] text-[#030710] font-semibold"
+                          : "text-[#cce9ff]/75 hover:text-white"
+                      }`}
+                    >
+                      Monthly
+                    </button>
+                  </div>
                 </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                  {(
-                    [
-                      { id: "builder", name: "Builder", price: "$237/mo", note: "Swarms + Cloud MCP + Router" },
-                      { id: "growth", name: "Growth Team", price: "$447/seat/mo", note: "Adds Hive-Minds + Sandboxes" },
-                      { id: "scale", name: "Scale", price: "$1,497/mo", note: "10 Seats + Custom Training" },
-                      { id: "enterprise", name: "Enterprise", price: "$8,850/mo", note: "BYOC VPC + ZDR + 99.99% SLA" },
-                    ] as const
-                  ).map((tier) => {
-                    const isCurrent = user?.plan === tier.id;
+                  {PAID_TIER_LIST.map((tier) => {
+                    const isAnnual = billingCycle === "annual";
+                    const displayPrice = isAnnual ? tier.annualMonthlyUsd : tier.monthlyPriceUsd;
+                    const unit = tier.perSeat ? "/seat/mo" : "/mo";
+                    const isCurrent = Boolean(
+                      user && user.plan === tier.id && user.billingCycle === billingCycle
+                    );
+                    const isSameTierOtherCycle = Boolean(
+                      user && user.plan === tier.id && user.billingCycle !== billingCycle
+                    );
+                    const isDowngrade = Boolean(user && PLAN_RANK[user.plan] > PLAN_RANK[tier.id]);
+                    const extraSeatNote =
+                      tier.id === "scale"
+                        ? ` · $${isAnnual ? tier.extraSeatAnnualUsd : tier.extraSeatMonthlyUsd}/extra`
+                        : "";
+
+                    const ctaLabel = isCurrent
+                      ? "Current Plan"
+                      : isSameTierOtherCycle
+                      ? isAnnual
+                        ? "Switch to Annual (-20%)"
+                        : "Switch to Monthly"
+                      : user?.isAdmin
+                      ? `Switch to ${tier.name}`
+                      : isDowngrade
+                      ? `Downgrade to ${tier.name}`
+                      : `Upgrade to ${tier.name}`;
+
                     return (
                       <div
                         key={tier.id}
                         className={`rounded-xl p-4 border flex flex-col justify-between gap-4 ${
-                          isCurrent ? "bg-[#161f34] border-[#7fc8ff]" : "bg-[#070b14] border-[#2f4b68]"
+                          isCurrent || isSameTierOtherCycle
+                            ? "bg-[#161f34] border-[#7fc8ff]"
+                            : "bg-[#070b14] border-[#2f4b68]"
                         }`}
                       >
                         <div>
-                          <div className="font-display text-[19px] font-semibold text-white">{tier.name}</div>
-                          <div className="font-mono text-[16px] text-[#7fc8ff] mt-1">{tier.price}</div>
-                          <div className="text-[13px] text-[#cce9ff]/75 mt-1">{tier.note}</div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="font-display text-[19px] font-semibold text-white">{tier.name}</div>
+                            {user?.plan === tier.id && (
+                              <span className="font-mono text-[10.5px] uppercase px-2 py-0.5 rounded bg-[#027a48]/30 text-[#a6f4c5]">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-baseline gap-1.5 mt-1.5 tabular-nums">
+                            <span className="font-mono text-[18px] font-semibold text-[#7fc8ff]">
+                              ${displayPrice.toLocaleString("en-US")}
+                            </span>
+                            <span className="font-mono text-[12px] text-[#cce9ff]/70">{unit}</span>
+                            {isAnnual && (
+                              <span className="font-mono text-[11.5px] text-[#cce9ff]/40 line-through ml-auto">
+                                ${tier.monthlyPriceUsd.toLocaleString("en-US")}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono text-[11px] text-[#a6f4c5]/85 mt-1">
+                            {isAnnual ? "Billed annually" : "Billed monthly"} · {tier.includedSeats} seat
+                            {tier.includedSeats === 1 ? "" : "s"}
+                            {extraSeatNote}
+                          </div>
+                          <div className="text-[12.5px] text-[#cce9ff]/75 mt-1.5 leading-snug">{tier.summary}</div>
                         </div>
                         <button
                           type="button"
                           disabled={isCurrent || mutating}
-                          onClick={() => handleUpgrade(tier.id)}
-                          className={`w-full py-2 rounded-lg font-mono text-[13px] font-semibold ${
+                          onClick={() => handleUpgrade(tier.id, billingCycle)}
+                          className={`w-full py-2 px-3 rounded-lg font-mono text-[12.5px] font-semibold transition-colors ${
                             isCurrent
                               ? "bg-[#027a48]/30 text-[#a6f4c5] cursor-default"
                               : "bg-[#006ddd] hover:bg-[#005bbf] text-white"
                           }`}
                         >
-                          {isCurrent ? "Current Plan" : `Switch to ${tier.name}`}
+                          {mutating ? "Updating..." : ctaLabel}
                         </button>
                       </div>
                     );

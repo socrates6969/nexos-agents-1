@@ -15,37 +15,32 @@ gsap.registerPlugin(ScrollTrigger);
 const CASE_STUDIES = [
   {
     company: "Enterprise Service Ops",
-    metric: "80% faster",
-    headline: "Reduced production case resolution time by 80% with Observability + Neural Mesh",
-    detail: "Shared synaptic memory let L2 triage agents inherit verified runbooks from peer agents in 3.3 µs.",
+    metric: "-80% resolution time",
+    headline: "Shared synaptic memory let triage agents inherit verified runbooks in 3.3 µs.",
     href: "/customers",
   },
   {
-    company: "SaaS Support Platform",
-    metric: "8.7x faster",
-    headline: "Built a code-first evaluation pipeline achieving 8.7x faster feedback loops",
-    detail: "Pairwise experiments + automated invariant verifiers cut release verification from days to minutes.",
-    href: "/customers",
-  },
-  {
-    company: "Global FinTech Infrastructure",
-    metric: "90% fewer escalations",
-    headline: "Cut engineering escalations by 90% with anticipatory hazard guards",
-    detail: "Obstacle Predictor intercepted concurrency deadlocks and ASC-606 billing cutoffs before execution.",
+    company: "Global FinTech",
+    metric: "-90% escalations",
+    headline: "Causal obstacle guards intercepted deadlocks and ASC-606 cutoffs pre-flight.",
     href: "/customers",
   },
   {
     company: "Multi-Agent Research Lab",
-    metric: "74% token savings",
-    headline: "Slashed monthly LLM token spend by 74% using Ephemeral Harness slicing",
-    detail: "Replaced monolithic 15-tool prompts with domain-scoped harnesses and verified engram reflex caching.",
+    metric: "-74% token spend",
+    headline: "Ephemeral Harness slicing replaced monolithic 15-tool prompts with reflex caching.",
     href: "/neural-mesh",
+  },
+  {
+    company: "SaaS Support Platform",
+    metric: "8.7× faster evals",
+    headline: "Automated invariant verifiers compressed release QA from days to minutes.",
+    href: "/customers",
   },
   {
     company: "Sovereign Legal AI",
     metric: "100% air-gapped",
-    headline: "Deployed self-evolving 7B local agents outperforming stateless 27B baselines",
-    detail: "Zero-data-retention Kubernetes Helm cluster running compiled Rust Hebbian coprocessors.",
+    headline: "Self-evolving 7B VPC agents outperformed stateless 27B baselines with zero data egress.",
     href: "/neural-mesh",
   },
 ];
@@ -54,13 +49,13 @@ export function CustomerCarouselSection() {
   const lineRef = useRef<HTMLDivElement | null>(null);
   const dotRef = useRef<HTMLDivElement | null>(null);
 
-  // Exact GSAP ScrollTrigger scrubbed vertical blue milestone dot matching langchain.com inline script 4!
   useEffect(() => {
     const line = lineRef.current;
     const dot = dotRef.current;
     if (!line || !dot) return;
 
-    const ctx = gsap.context(() => {
+    const mm = gsap.matchMedia();
+    mm.add("(min-width: 1280px)", () => {
       ScrollTrigger.create({
         trigger: line,
         start: "top 60%",
@@ -70,9 +65,9 @@ export function CustomerCarouselSection() {
           gsap.set(dot, { top: `${pct}%` });
         },
       });
-    }, lineRef);
+    });
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, []);
 
   return (
@@ -81,10 +76,11 @@ export function CustomerCarouselSection() {
       className="bg-[#f2faff] text-[#030710] py-24 sm:py-28 border-t border-[#dae1e6]"
     >
       <div className="max-w-[1340px] mx-auto px-6 relative">
-        {/* Left Vertical Timeline Guide & Scrubbed #006ddd Milestone Dot */}
+        {/* Scrubbed Milestone Guide on XL */}
         <div
           ref={lineRef}
           className="hidden xl:block absolute left-2 top-0 bottom-0 w-px bg-[#dae1e6]"
+          aria-hidden="true"
         >
           <div
             ref={dotRef}
@@ -92,124 +88,114 @@ export function CustomerCarouselSection() {
           />
         </div>
 
-        <div className="xl:pl-14">
-          {/* Header Row */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-            <h2 className="font-display text-[38px] sm:text-[54px] font-light leading-[1.06] tracking-tight text-[#030710] max-w-2xl">
-              Learn from teams running agents in production
-            </h2>
-            <Link href="/customers" className="btn-primary-light self-start md:self-auto">
-              More customer stories
-            </Link>
-          </div>
-
-          {/* Swiper.js Production Case Study Carousel */}
-          <div className="relative">
-            <Swiper
-              modules={[Navigation, Pagination]}
-              spaceBetween={20}
-              slidesPerView={1}
-              breakpoints={{
-                768: { slidesPerView: 2 },
-                1100: { slidesPerView: 3 },
-              }}
-              navigation={{
-                prevEl: ".nexos-swiper-prev",
-                nextEl: ".nexos-swiper-next",
-              }}
-              pagination={{
-                el: ".nexos-swiper-dots",
-                clickable: true,
-              }}
-              className="!pb-4"
-            >
-              {CASE_STUDIES.map((cs) => (
-                <SwiperSlide key={cs.headline} className="!h-auto">
-                  <div className="h-full rounded-2xl bg-white border border-[#b2deff] p-7 flex flex-col justify-between shadow-[0_6px_24px_rgba(0,109,221,0.05)] hover:border-[#006ddd] transition-colors">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-5">
-                        <span className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#006ddd]">
-                          {cs.company}
-                        </span>
-                        <span className="font-mono text-[13px] px-2.5 py-1 rounded bg-[#e5f4ff] text-[#030710] font-semibold">
-                          {cs.metric}
-                        </span>
-                      </div>
-                      <h3 className="font-display text-[23px] font-normal leading-snug text-[#030710]">
-                        {cs.headline}
-                      </h3>
-                      <p className="mt-3.5 text-[15px] text-[#030710]/70 leading-relaxed">
-                        {cs.detail}
-                      </p>
-                    </div>
-                    <Link
-                      href={cs.href}
-                      className="mt-7 inline-flex items-center gap-2 font-mono text-[14px] font-medium text-[#030710] hover:text-[#006ddd]"
-                    >
-                      Read Use Case <ArrowUpRight className="w-4 h-4" />
-                    </Link>
-                  </div>
-                </SwiperSlide>
-              ))}
-            </Swiper>
-
-            {/* Controls Row: Dots + Prev/Next Buttons */}
-            <div className="mt-6 flex items-center justify-between">
-              <div className="nexos-swiper-dots flex items-center gap-2" />
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  aria-label="Previous slide"
-                  className="nexos-swiper-prev w-11 h-11 rounded-md border border-[#030710]/15 bg-white flex items-center justify-center text-[#030710] hover:border-[#006ddd] hover:text-[#006ddd] transition-colors"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next slide"
-                  className="nexos-swiper-next w-11 h-11 rounded-md border border-[#030710]/15 bg-white flex items-center justify-center text-[#030710] hover:border-[#006ddd] hover:text-[#006ddd] transition-colors"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+        <div className="xl:pl-14 space-y-20">
+          {/* Sculptural Proof Metrics First — Immediate Visual Authority */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10 pb-16 border-b border-[#dae1e6]">
+            <div>
+              <div className="font-display text-[52px] sm:text-[66px] font-extralight tracking-tight text-[#030710] leading-none">
+                -95.6%
+              </div>
+              <div className="mt-3 font-mono text-[13px] text-[#030710]/65">
+                Max frontier spend reduction
+              </div>
+            </div>
+            <div>
+              <div className="font-display text-[52px] sm:text-[66px] font-extralight tracking-tight text-[#006ddd] leading-none">
+                3.3 µs
+              </div>
+              <div className="mt-3 font-mono text-[13px] text-[#030710]/65">
+                Zero-copy shared memory IPC
+              </div>
+            </div>
+            <div>
+              <div className="font-display text-[52px] sm:text-[66px] font-extralight tracking-tight text-[#030710] leading-none">
+                &lt; 14d
+              </div>
+              <div className="mt-3 font-mono text-[13px] text-[#030710]/65">
+                Typical license payback window
               </div>
             </div>
           </div>
 
-          {/* Community Scale & Empirical Metrics Band */}
-          <div className="mt-24 pt-16 border-t border-[#dae1e6]">
-            <h2 className="font-display text-[38px] sm:text-[58px] font-light leading-[1.06] tracking-tight text-[#030710] max-w-3xl">
-              Built for the largest agent builder ecosystem in AI
-            </h2>
-            <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-10">
+          {/* Minimalist Case Study Carousel */}
+          <div>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
               <div>
-                <div className="font-display text-[56px] sm:text-[72px] font-light tracking-tight text-[#030710] leading-none">
-                  70%+
+                <div className="font-mono text-[11.5px] uppercase tracking-[0.22em] text-[#006ddd] font-semibold mb-2.5">
+                  Production Proof
                 </div>
-                <div className="mt-3 font-mono text-[14.5px] text-[#030710]/70">
-                  Prompt token reduction via Ephemeral Harness slicing
-                </div>
+                <h2 className="font-display text-[36px] sm:text-[48px] font-extralight leading-[1.06] tracking-tight text-[#030710]">
+                  Teams scaling on Nexos.
+                </h2>
               </div>
-              <div>
-                <div className="font-display text-[56px] sm:text-[72px] font-light tracking-tight text-[#030710] leading-none">
-                  3.3 µs
-                </div>
-                <div className="mt-3 font-mono text-[14.5px] text-[#030710]/70">
-                  P50 Zero-Copy Shared Memory Bus agent IPC latency
-                </div>
-              </div>
-              <div>
-                <div className="flex items-baseline gap-4">
-                  <span className="font-display text-[56px] sm:text-[72px] font-light tracking-tight text-[#030710] leading-none">
-                    100%
-                  </span>
-                  <span className="font-mono text-[17px] leading-tight text-[#030710]/85">
-                    LangChain &amp;
-                    <br />
-                    LangGraph compatible
-                  </span>
-                </div>
-                <div className="mt-3 font-mono text-[14.5px] text-[#030710]/70">
-                  Drop-in Neural Mesh middleware for any agent stack
+              <Link href="/customers" className="btn-secondary-light self-start md:self-auto">
+                All stories <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="relative">
+              <Swiper
+                modules={[Navigation, Pagination]}
+                spaceBetween={20}
+                slidesPerView={1}
+                breakpoints={{
+                  768: { slidesPerView: 2 },
+                  1100: { slidesPerView: 3 },
+                }}
+                navigation={{
+                  prevEl: ".nexos-swiper-prev",
+                  nextEl: ".nexos-swiper-next",
+                }}
+                pagination={{
+                  el: ".nexos-swiper-dots",
+                  clickable: true,
+                }}
+                className="!pb-4"
+              >
+                {CASE_STUDIES.map((cs) => (
+                  <SwiperSlide key={cs.company} className="!h-auto">
+                    <div className="h-full rounded-2xl bg-white border border-[#dcecf9] p-7 flex flex-col justify-between shadow-[0_6px_24px_rgba(0,109,221,0.04)] hover:border-[#006ddd] hover:-translate-y-0.5 transition-all">
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-6">
+                          <span className="font-mono text-[12px] font-semibold uppercase tracking-wider text-[#006ddd]">
+                            {cs.company}
+                          </span>
+                          <span className="font-mono text-[12px] px-2.5 py-0.5 rounded-full bg-[#e5f4ff] text-[#030710] font-semibold">
+                            {cs.metric}
+                          </span>
+                        </div>
+                        <p className="font-display text-[20px] font-normal leading-snug text-[#030710]">
+                          {cs.headline}
+                        </p>
+                      </div>
+                      <Link
+                        href={cs.href}
+                        className="mt-8 inline-flex items-center gap-1.5 font-mono text-[13px] font-medium text-[#030710]/70 hover:text-[#006ddd] transition-colors"
+                      >
+                        Read case <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </SwiperSlide>
+                ))}
+              </Swiper>
+
+              <div className="mt-6 flex items-center justify-between">
+                <div className="nexos-swiper-dots flex items-center gap-2" />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous slide"
+                    className="nexos-swiper-prev w-10 h-10 rounded-lg border border-[#030710]/15 bg-white flex items-center justify-center text-[#030710] hover:border-[#006ddd] hover:text-[#006ddd] transition-colors"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next slide"
+                    className="nexos-swiper-next w-10 h-10 rounded-lg border border-[#030710]/15 bg-white flex items-center justify-center text-[#030710] hover:border-[#006ddd] hover:text-[#006ddd] transition-colors"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             </div>

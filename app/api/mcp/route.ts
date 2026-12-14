@@ -12,6 +12,27 @@ const SERVER_INFO = {
   version: "2.2.0",
 };
 
+const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Nexos-Api-Key, Mcp-Session-Id, MCP-Protocol-Version",
+};
+
+const MCP_RESOURCES = [
+  {
+    uri: "nexos://agents",
+    name: "Nexos Deployed Agents & Swarms",
+    description: "Online-trained agents, CRDT Swarms, and Hive-Minds in your Nexos workspace.",
+    mimeType: "application/json",
+  },
+  {
+    uri: "nexos://shared-memory",
+    name: "Nexos Neural Mesh Shared Memory",
+    description: "Verified Cognitive Engrams synchronized across connected editors, CLIs, and cloud agents.",
+    mimeType: "application/json",
+  },
+];
+
 const MCP_TOOLS = [
   {
     name: "nexos_list_agents",
@@ -386,7 +407,7 @@ function executeTool(user: StoredUser, toolName: string, args: Record<string, un
     case "nexos_hive_vote": {
       const isAdmin = user.role === "admin";
       if (!isAdmin && user.plan === "builder") {
-        return { error: "Hive-Mind Quadratic Voting requires Growth Team ($447/seat) or higher." };
+        return { error: "Hive-Mind Quadratic Voting requires Growth Team ($159/seat annual · $199/seat monthly) or higher." };
       }
       const directive = String(args.directive || "");
       const proposals = Array.isArray(args.proposals) && args.proposals.length > 0
@@ -413,68 +434,203 @@ function executeTool(user: StoredUser, toolName: string, args: Record<string, un
   }
 }
 
-export async function GET() {
-  return NextResponse.json({
-    server: SERVER_INFO,
-    protocolVersion: PROTOCOL_VERSION,
-    transport: "streamable-http (JSON-RPC 2.0 over POST /api/mcp)",
-    auth: "Send header 'Authorization: Bearer <NEXOS_API_KEY>' or use active Nexos Dashboard session.",
-    supportedClients: [
-      "Claude Code (CLI & VS Code)",
-      "Online Claude.ai (Remote MCP Connector)",
-      "VS Code Copilot / Continue / Roo / Cline",
-      "OpenAI Codex CLI & Online ChatGPT MCP",
-      "GPT-6.3 Astra & Antigravity IDE",
-      "Local Ollama / vLLM via nexos-sdk (PyPI) & @nexos/sdk (npm)",
-    ],
-    tools: MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
-  });
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function DELETE() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET(req: Request) {
+  const accept = req.headers.get("accept") || "";
+  if (accept.includes("text/event-stream")) {
+    return new NextResponse(null, {
+      status: 405,
+      headers: { ...CORS_HEADERS, Allow: "POST, OPTIONS, DELETE" },
+    });
+  }
+
+  return NextResponse.json(
+    {
+      server: SERVER_INFO,
+      protocolVersion: PROTOCOL_VERSION,
+      endpoint: "https://nexos-agents-1.vercel.app/api/mcp",
+      transport: "streamable-http (JSON-RPC 2.0 over POST /api/mcp)",
+      auth: "Send header 'Authorization: Bearer <NEXOS_API_KEY>' or use active Nexos Dashboard session.",
+      supportedClients: [
+        "Antigravity (~/.gemini/config/mcp_config.json)",
+        "Claude Code (CLI & VS Code)",
+        "Online Claude.ai (Remote MCP Connector)",
+        "VS Code Copilot / Continue / Roo / Cline / Cursor",
+        "OpenAI Codex CLI & Online ChatGPT MCP",
+        "Local Ollama / vLLM via nexos-sdk (PyPI) & @nexos/sdk (npm)",
+      ],
+      tools: MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
+    },
+    { headers: CORS_HEADERS }
+  );
 }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+    const hasId = Object.prototype.hasOwnProperty.call(body, "id") && body.id !== undefined;
     const id = body.id ?? null;
     const method = String(body.method || "");
     const params = (body.params || {}) as Record<string, unknown>;
 
-    if (method === "initialize") {
-      return NextResponse.json({
-        jsonrpc: "2.0",
-        id,
-        result: {
-          protocolVersion: PROTOCOL_VERSION,
-          capabilities: { tools: {}, resources: {}, prompts: {} },
-          serverInfo: SERVER_INFO,
-        },
-      });
+    if (method === "notifications/initialized" || method.startsWith("notifications/") || !hasId) {
+      return new NextResponse(null, { status: 202, headers: CORS_HEADERS });
     }
 
-    if (method === "notifications/initialized") {
-      return NextResponse.json({ jsonrpc: "2.0", id, result: {} });
+    if (method === "initialize") {
+      return NextResponse.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            protocolVersion: PROTOCOL_VERSION,
+            capabilities: {
+              tools: { listChanged: false },
+              resources: { listChanged: false },
+              prompts: { listChanged: false },
+            },
+            serverInfo: SERVER_INFO,
+          },
+        },
+        { headers: CORS_HEADERS }
+      );
+    }
+
+    if (method === "ping") {
+      return NextResponse.json({ jsonrpc: "2.0", id, result: {} }, { headers: CORS_HEADERS });
     }
 
     if (method === "tools/list") {
-      return NextResponse.json({
-        jsonrpc: "2.0",
-        id,
-        result: { tools: MCP_TOOLS },
-      });
+      return NextResponse.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: { tools: MCP_TOOLS },
+        },
+        { headers: CORS_HEADERS }
+      );
+    }
+
+    if (method === "resources/list") {
+      return NextResponse.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: { resources: MCP_RESOURCES },
+        },
+        { headers: CORS_HEADERS }
+      );
+    }
+
+    if (method === "resources/templates/list") {
+      return NextResponse.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: { resourceTemplates: [] },
+        },
+        { headers: CORS_HEADERS }
+      );
+    }
+
+    if (method === "resources/read") {
+      const auth = await authenticateMcp(req);
+      if (auth.error || !auth.user) {
+        return NextResponse.json(
+          {
+            jsonrpc: "2.0",
+            id,
+            error: { code: -32001, message: auth.error?.message || "Unauthorized" },
+          },
+          { status: auth.error?.status || 401, headers: CORS_HEADERS }
+        );
+      }
+      const uri = String(params.uri || "");
+      if (uri === "nexos://agents") {
+        const data = executeTool(auth.user, "nexos_list_agents", {});
+        return NextResponse.json(
+          {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              contents: [{ uri, mimeType: "application/json", text: JSON.stringify(data, null, 2) }],
+            },
+          },
+          { headers: CORS_HEADERS }
+        );
+      }
+      if (uri === "nexos://shared-memory") {
+        const data = executeTool(auth.user, "nexos_shared_memory_read", {});
+        return NextResponse.json(
+          {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              contents: [{ uri, mimeType: "application/json", text: JSON.stringify(data, null, 2) }],
+            },
+          },
+          { headers: CORS_HEADERS }
+        );
+      }
+      return NextResponse.json(
+        { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown resource URI: ${uri}` } },
+        { status: 404, headers: CORS_HEADERS }
+      );
     }
 
     if (method === "prompts/list") {
-      return NextResponse.json({
-        jsonrpc: "2.0",
-        id,
-        result: {
-          prompts: [
-            {
-              name: "orchestrate_nexos_swarm",
-              description: "Act as a decentralized Nexos Swarm lead optimizing CRDT shared memory and dynamic LLM routing.",
-            },
-          ],
+      return NextResponse.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            prompts: [
+              {
+                name: "orchestrate_nexos_swarm",
+                description:
+                  "Act as a decentralized Nexos Swarm lead optimizing CRDT shared memory and dynamic LLM routing.",
+              },
+            ],
+          },
         },
-      });
+        { headers: CORS_HEADERS }
+      );
+    }
+
+    if (method === "prompts/get") {
+      const name = String(params.name || "");
+      if (name === "orchestrate_nexos_swarm") {
+        return NextResponse.json(
+          {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              description: "Decentralized Nexos Swarm orchestration prompt",
+              messages: [
+                {
+                  role: "user",
+                  content: {
+                    type: "text",
+                    text: "Use nexos_predict_hazards, nexos_pick_agent, nexos_route_llm, and nexos_shared_memory_read before proposing or writing code, then persist verified solutions with nexos_shared_memory_write.",
+                  },
+                },
+              ],
+            },
+          },
+          { headers: CORS_HEADERS }
+        );
+      }
+      return NextResponse.json(
+        { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown prompt: ${name}` } },
+        { status: 404, headers: CORS_HEADERS }
+      );
     }
 
     if (method === "tools/call") {
@@ -486,7 +642,7 @@ export async function POST(req: Request) {
             id,
             error: { code: -32001, message: auth.error?.message || "Unauthorized" },
           },
-          { status: auth.error?.status || 401 }
+          { status: auth.error?.status || 401, headers: CORS_HEADERS }
         );
       }
 
@@ -496,28 +652,31 @@ export async function POST(req: Request) {
       if (output === null) {
         return NextResponse.json(
           { jsonrpc: "2.0", id, error: { code: -32601, message: `Unknown MCP tool: ${toolName}` } },
-          { status: 404 }
+          { status: 404, headers: CORS_HEADERS }
         );
       }
 
-      return NextResponse.json({
-        jsonrpc: "2.0",
-        id,
-        result: {
-          content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
-          structuredContent: output,
+      return NextResponse.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
+            structuredContent: output,
+          },
         },
-      });
+        { headers: CORS_HEADERS }
+      );
     }
 
     return NextResponse.json(
       { jsonrpc: "2.0", id, error: { code: -32601, message: `Unsupported MCP method: ${method}` } },
-      { status: 400 }
+      { status: 400, headers: CORS_HEADERS }
     );
   } catch {
     return NextResponse.json(
       { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Invalid JSON-RPC payload." } },
-      { status: 400 }
+      { status: 400, headers: CORS_HEADERS }
     );
   }
 }

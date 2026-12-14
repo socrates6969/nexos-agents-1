@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* Exact v2 Design Token Palette matched to langchain.com */
+  /* Nexos v2 Design Token Palette */
   --_v-2-colors---c-blue-dark--900: #030710;
   --_v-2-colors---c-blue-dark--850: #05070b;
   --_v-2-colors---c-blue-dark--800: #0d1322;
@@ -48,90 +48,92 @@ body {
   font-family: var(--font-display), "Manrope", Tahoma, sans-serif;
   background-color: var(--_v-2-colors---c-blue-dark--900);
   color: var(--_v-2-colors---c-blue-light--500);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Signature button styles from langchain.com */
-.btn-primary-dark {
-  background-color: var(--_v-2-colors---c-blue-light--400);
-  color: var(--_v-2-colors---c-blue-dark--900);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border-radius: 6px;
-  padding: 0.78rem 1.45rem;
-  transition: box-shadow 0.25s ease, transform 0.2s ease, background-color 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-.btn-primary-dark:hover {
-  background-color: #ffffff;
-  box-shadow: 0 0 22px 2px rgba(127, 200, 255, 0.36);
-  transform: translateY(-1px);
-}
+@layer components {
+  .btn-primary-dark {
+    background-color: var(--_v-2-colors---c-blue-light--400);
+    color: var(--_v-2-colors---c-blue-dark--900);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: 8px;
+    padding: 0.8rem 1.5rem;
+    transition: box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s ease, background-color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .btn-primary-dark:hover {
+    background-color: #ffffff;
+    box-shadow: 0 0 28px 2px rgba(127, 200, 255, 0.38);
+    transform: translateY(-1px);
+  }
 
-.btn-secondary-dark {
-  background-color: transparent;
-  color: var(--_v-2-colors---c-blue-light--500);
-  border: 1px solid var(--_v-2-colors---c-blue-dark--600);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.875rem;
-  font-weight: 400;
-  border-radius: 6px;
-  padding: 0.78rem 1.45rem;
-  transition: box-shadow 0.25s ease, border-color 0.2s ease, background-color 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-.btn-secondary-dark:hover {
-  border-color: var(--_v-2-colors---c-blue-light--900);
-  background-color: rgba(127, 200, 255, 0.08);
-  box-shadow: 0 0 20px 2px rgba(127, 200, 255, 0.25);
-}
+  .btn-secondary-dark {
+    background-color: rgba(12, 16, 26, 0.55);
+    color: var(--_v-2-colors---c-blue-light--500);
+    border: 1px solid rgba(127, 200, 255, 0.26);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.875rem;
+    font-weight: 400;
+    border-radius: 8px;
+    padding: 0.8rem 1.5rem;
+    transition: box-shadow 0.28s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .btn-secondary-dark:hover {
+    border-color: var(--_v-2-colors---c-blue-light--900);
+    color: #ffffff;
+    background-color: rgba(127, 200, 255, 0.1);
+    box-shadow: 0 0 20px 2px rgba(127, 200, 255, 0.2);
+  }
 
-.btn-primary-light {
-  background-color: var(--_v-2-colors---c-blue-dark--900);
-  color: var(--_v-2-colors---c-blue-light--500);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border-radius: 6px;
-  padding: 0.78rem 1.45rem;
-  transition: box-shadow 0.25s ease, transform 0.2s ease, background-color 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-.btn-primary-light:hover {
-  background-color: var(--_v-2-colors---c-blue-dark--700);
-  box-shadow: 0 8px 24px rgba(3, 7, 16, 0.2);
-  transform: translateY(-1px);
-}
+  .btn-primary-light {
+    background-color: var(--_v-2-colors---c-blue-dark--900);
+    color: var(--_v-2-colors---c-blue-light--400);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: 8px;
+    padding: 0.8rem 1.5rem;
+    transition: box-shadow 0.25s ease, transform 0.2s ease, background-color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .btn-primary-light:hover {
+    background-color: var(--_v-2-colors---c-blue-dark--700);
+    box-shadow: 0 10px 26px rgba(3, 7, 16, 0.22);
+    transform: translateY(-1px);
+  }
 
-.btn-secondary-light {
-  background-color: #ffffff;
-  color: var(--_v-2-colors---c-blue-dark--900);
-  border: 1px solid var(--_v-2-colors---c-stroke-light);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.875rem;
-  font-weight: 400;
-  border-radius: 6px;
-  padding: 0.78rem 1.45rem;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-.btn-secondary-light:hover {
-  border-color: var(--_v-2-colors---c-blue-dark--400);
-  background-color: var(--_v-2-colors---c-blue-light--300);
+  .btn-secondary-light {
+    background-color: #ffffff;
+    color: var(--_v-2-colors---c-blue-dark--900);
+    border: 1px solid var(--_v-2-colors---c-stroke-light);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.875rem;
+    font-weight: 400;
+    border-radius: 8px;
+    padding: 0.8rem 1.5rem;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .btn-secondary-light:hover {
+    border-color: var(--_v-2-colors---c-blue-dark--400);
+    background-color: var(--_v-2-colors---c-blue-light--300);
+  }
 }
 
 /* Custom subtle scrollbars */
@@ -179,7 +181,7 @@ body {
   }
 }
 .animate-dash-flow {
-  animation: dashFlow 2.2s linear infinite;
+  animation: dashFlow 2.4s linear infinite;
 }
 
 @keyframes pulseRing {
@@ -196,7 +198,21 @@ body {
   animation: pulseRing 3s ease-in-out infinite;
 }
 
-/* Continuous floating enterprise logo marquee tracks under Hero */
+/* Hero scene progress hairline */
+@keyframes heroSceneFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.animate-hero-progress {
+  transform-origin: left center;
+  animation: heroSceneFill 6.5s linear forwards;
+}
+
+/* Minimalist continuous enterprise logo marquee */
 @keyframes marqueeLeft {
   0% {
     transform: translateX(0%);
@@ -218,13 +234,13 @@ body {
 .animate-marquee-left {
   display: flex;
   width: max-content;
-  animation: marqueeLeft 34s linear infinite;
+  animation: marqueeLeft 42s linear infinite;
 }
 
 .animate-marquee-right {
   display: flex;
   width: max-content;
-  animation: marqueeRight 38s linear infinite;
+  animation: marqueeRight 46s linear infinite;
 }
 
 .animate-marquee-left:hover,
@@ -232,12 +248,12 @@ body {
   animation-play-state: paused;
 }
 
-/* Crisp Nexos cobalt pagination bullets for Swiper customer carousel */
+/* Crisp Nexos cobalt pagination bullets & disabled nav buttons for Swiper */
 .nexos-swiper-dots .swiper-pagination-bullet {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   background: #94a3b8;
-  opacity: 0.65;
+  opacity: 0.55;
   transition: all 0.25s ease;
 }
 .nexos-swiper-dots .swiper-pagination-bullet-active {
@@ -245,4 +261,20 @@ body {
   border-radius: 999px;
   background: #006ddd !important;
   opacity: 1;
+}
+.nexos-swiper-prev.swiper-button-disabled,
+.nexos-swiper-next.swiper-button-disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dash-flow,
+  .animate-pulse-ring,
+  .animate-marquee-left,
+  .animate-marquee-right,
+  .animate-hero-progress {
+    animation: none !important;
+  }
 }

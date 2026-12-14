@@ -146,45 +146,49 @@ export function PaywallGate({
   }
 
   const planLabels: Record<Exclude<PlanTier, "free_locked">, { name: string; price: string }> = {
-    builder: { name: "Builder", price: "$189/mo billed annually · $237/mo monthly" },
-    growth: { name: "Growth Team", price: "$357/seat billed annually · $447/seat monthly" },
-    scale: { name: "Scale", price: "$1,197/mo billed annually · $1,497/mo monthly" },
-    enterprise: { name: "Enterprise", price: "$7,080/mo billed annually · $8,850/mo monthly" },
+    builder: { name: "Builder", price: "$79/mo billed annually · $99/mo monthly" },
+    growth: { name: "Growth Team", price: "$159/seat billed annually · $199/seat monthly" },
+    scale: { name: "Scale", price: "$559/mo billed annually · $699/mo monthly" },
+    enterprise: { name: "Enterprise", price: "$3,520/mo billed annually · $4,400/mo monthly" },
   };
   const target = planLabels[requiredPlan];
 
   const handleInstantUnlock = async () => {
     setUpgrading(true);
     setMsg(null);
-    const res = await upgradePlan(requiredPlan, "annual");
-    setUpgrading(false);
-    if (!res.ok) setMsg(res.error || "Please sign in first.");
+    try {
+      const res = await upgradePlan(requiredPlan, "annual");
+      if (!res.ok) setMsg(res.error || "Please sign in first.");
+    } catch {
+      setMsg("Network error. Please try again.");
+    } finally {
+      setUpgrading(false);
+    }
   };
 
   return (
-    <div className="rounded-2xl border-2 border-[#006ddd] bg-[#0d1322] p-8 sm:p-12 shadow-[0_24px_70px_rgba(0,0,0,0.65)] max-w-3xl mx-auto my-8">
-      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#006ddd]/20 border border-[#7fc8ff]/50 font-mono text-[13px] text-[#7fc8ff]">
-        <Lock className="w-4 h-4" /> Commercial License Required · Paywall Protected
+    <div className="rounded-2xl border border-[#7fc8ff]/40 bg-[#0a0f1d] p-8 sm:p-12 shadow-[0_24px_70px_rgba(0,0,0,0.65)] max-w-3xl mx-auto my-8">
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#006ddd]/20 border border-[#7fc8ff]/40 font-mono text-[12px] text-[#7fc8ff]">
+        <Lock className="w-3.5 h-3.5" /> {target.name} Plan · 2× Lower Pricing
       </div>
-      <h2 className="mt-5 font-display text-[32px] sm:text-[42px] font-light text-white leading-tight">
+      <h1 className="mt-5 font-display text-[32px] sm:text-[42px] font-extralight text-white leading-tight">
         Unlock <span className="text-[#7fc8ff]">{featureName}</span>
-      </h2>
-      <p className="mt-3 text-[17px] text-[#cce9ff]/85 leading-relaxed">
-        All Nexos Agents production runtimes — Swarms, Hive-Minds, Cloud MCP, Dynamic LLM Routing across Claude, Gemini &amp; GPT models, Neural Mesh Reflex Caching, Sandboxes, and the Control Plane Dashboard — require an active{" "}
-        <strong className="text-white">{target.name}</strong> subscription ({target.price}).
+      </h1>
+      <p className="mt-3 text-[16px] text-[#cce9ff]/80 leading-relaxed">
+        Requires an active <strong className="text-white">{target.name}</strong> workspace ({target.price}).
       </p>
 
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
-          "Cut GPT Astra 6.3, Claude Opus 5.5 & Gemini Carbon bills up to 95.3%",
-          "Cloud MCP + P2P CRDT Swarms & Queen-Worker Hive-Minds",
-          "Avg team recovers 100% of license cost in under 7 days",
+          "Cut Claude, Gemini & GPT bills up to 95.6%",
+          "Cloud MCP, CRDT Swarms & Hive-Minds included",
+          "Typical team pays back license in under 2 days",
         ].map((item) => (
           <div
             key={item}
-            className="rounded-xl bg-[#090f1d] border border-[#2f4b68] p-3.5 flex items-start gap-2.5 text-[14px] text-[#e5f4ff]"
+            className="rounded-xl bg-[#060a14] border border-white/10 p-3.5 flex items-start gap-2.5 text-[13.5px] text-[#e5f4ff]"
           >
-            <CheckCircle2 className="w-4 h-4 text-[#7fc8ff] shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 text-[#a6f4c5] shrink-0 mt-0.5" />
             <span>{item}</span>
           </div>
         ))}

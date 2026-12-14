@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       const arch = body.architecture || "swarm";
       if (!isAdmin && arch === "hive-mind" && user.plan === "builder") {
         return NextResponse.json(
-          { error: "Hive-Mind clusters require Growth Team ($447/seat) or higher.", paywall: true },
+          { error: "Hive-Mind clusters require Growth Team ($159/seat annual · $199/seat monthly) or higher.", paywall: true },
           { status: 402 }
         );
       }

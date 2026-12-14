@@ -458,7 +458,7 @@ export class NexosClient {
   constructor(private config: { apiKey: string; baseUrl?: string }) {}
 
   private get base(): string {
-    return (this.config.baseUrl || "https://your-nexos-domain.com").replace(/\/$/, "");
+    return (this.config.baseUrl || "https://nexos-agents-1.vercel.app").replace(/\/$/, "");
   }
 
   public async verifyEntitlement(): Promise<{ plan: string; paid: boolean; isAdmin?: boolean }> {

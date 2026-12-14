@@ -2,9 +2,11 @@ node_modules/
 .next/
 out/
 .env
+.env*
 .env*.local
 .DS_Store
 *.log
+*.tsbuildinfo
 .vercel
 .nexos_data/
 __pycache__/

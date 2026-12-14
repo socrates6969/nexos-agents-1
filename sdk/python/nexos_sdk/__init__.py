@@ -227,7 +227,7 @@ class HiveQueen:
 class NexosCloudMcpClient:
     """Connects Python scripts, local Ollama agents, or CLI tools directly to hosted Nexos Cloud MCP (/api/mcp)."""
 
-    def __init__(self, api_key: str, base_url: str = "http://localhost:3055") -> None:
+    def __init__(self, api_key: str, base_url: str = "https://nexos-agents-1.vercel.app") -> None:
         self.api_key = api_key
         self.endpoint = f"{base_url.rstrip('/')}/api/mcp"
 

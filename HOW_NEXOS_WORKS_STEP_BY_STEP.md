@@ -43,7 +43,7 @@ Normally, every time an AI agent runs in Claude, Gemini, or GPT, it starts from 
 4. Click **Save Gateway Routing Policy**.
 
 ### Step 4: Connect Nexos to Your Editors, Cloud AI, or Local LLMs
-Open **Cloud MCP & Sandboxes** in `/dashboard` and copy your API key + MCP URL (`https://your-domain.com/api/mcp`). Choose your mode below:
+Open **Cloud MCP & Sandboxes** in `/dashboard` and copy your API key + live MCP URL (`https://nexos-agents-1.vercel.app/api/mcp`). Choose your mode below:
 
 ---
 
@@ -55,8 +55,8 @@ Here is the exact breakdown of how it works in every environment:
 
 | Where the User Works | What They Have to Install | How They Connect to Nexos | What Works Automatically |
 | :--- | :--- | :--- | :--- |
-| **Online Cloud AI** (Claude.ai web, ChatGPT / Codex web) | **NOTHING (0 downloads!)** | Add Remote MCP URL `https://your-domain.com/api/mcp` + `Authorization: Bearer <API_KEY>` in Connectors/MCP settings | Agent picking, hazard prediction, shared CRDT memory, Swarm dispatch, Hive-Mind quadratic voting, and cloud-executed routed sub-tasks |
-| **Desktop Code Editors & CLI** (Claude Code, VS Code, Cursor, Codex CLI, Antigravity, GPT-6.3 Astra) | **Zero download** (Remote HTTP MCP) **OR** optional `npm i -g @nexos/sdk` / `pip install nexos-sdk` | Paste the 8-line `mcpServers` JSON (or run `claude mcp add --transport http nexos ...`) | All 8 Neural Mesh MCP tools directly inside your coding loop — sharing memory between VS Code, Claude Code, Codex, and Antigravity in real time |
+| **Online Cloud AI** (Claude.ai web, ChatGPT / Codex web) | **NOTHING (0 downloads!)** | Add Remote MCP URL `https://nexos-agents-1.vercel.app/api/mcp` + `Authorization: Bearer <API_KEY>` in Connectors/MCP settings | Agent picking, hazard prediction, shared CRDT memory, Swarm dispatch, Hive-Mind quadratic voting, and cloud-executed routed sub-tasks |
+| **Desktop Code Editors & CLI** (Antigravity, Claude Code, VS Code, Cursor, Codex CLI) | **Zero download** (Remote HTTP MCP) **OR** optional `npm i -g @nexos/sdk` / `pip install nexos-sdk` | Paste the 8-line `mcpServers` JSON into `~/.gemini/config/mcp_config.json` (Antigravity), `~/.cursor/mcp.json` (Cursor), or `.vscode/mcp.json` (VS Code) — or run `claude mcp add --transport http nexos-cloud ...` | All 8 Neural Mesh MCP tools directly inside your coding loop — sharing memory between Antigravity, VS Code, Claude Code, and Codex in real time |
 | **Local LLMs** (Ollama, Qwen, Llama, vLLM, local Python/TS agents) | `pip install nexos-sdk` (PyPI) **or** `npm install @nexos/sdk` (npm) | Use `NexosCloudMcpClient(api_key)` or `NexosModelRouter()` in 3 lines of Python/TS | Routes easy turns to local Ollama (`$0`), syncs discoveries to Cloud Neural Mesh shared memory, and escalates hard turns to Claude/Gemini/GPT |
 
 ### Important Technical Detail About LLM Routing Inside Third-Party Chat UIs
@@ -69,16 +69,16 @@ Here is the exact breakdown of how it works in every environment:
 
 ### A. Claude Code (CMD / Terminal / VS Code)
 ```bash
-claude mcp add --transport http nexos https://your-nexos-domain.com/api/mcp \
+claude mcp add --transport http nexos-cloud https://nexos-agents-1.vercel.app/api/mcp \
   --header "Authorization: Bearer nx_admin_all_tiers_master_2026"
 ```
 
-### B. VS Code / Cursor / Antigravity / Codex (`mcp.json`)
+### B. Antigravity (`~/.gemini/config/mcp_config.json`) / Cursor (`~/.cursor/mcp.json`) / VS Code (`.vscode/mcp.json`)
 ```json
 {
   "mcpServers": {
     "nexos-cloud": {
-      "url": "https://your-nexos-domain.com/api/mcp",
+      "url": "https://nexos-agents-1.vercel.app/api/mcp",
       "headers": {
         "Authorization": "Bearer nx_admin_all_tiers_master_2026"
       }
@@ -93,7 +93,7 @@ from nexos_sdk import NexosCloudMcpClient
 
 mcp = NexosCloudMcpClient(
     api_key="nx_admin_all_tiers_master_2026",
-    base_url="https://your-nexos-domain.com",
+    base_url="https://nexos-agents-1.vercel.app",
 )
 # 1. Pick your online agent + predict hazards + get cheapest Claude/Gemini/GPT route
 plan = mcp.call_tool("nexos_pick_agent", {"prompt": "Refactor Stripe webhook settlement locks"})

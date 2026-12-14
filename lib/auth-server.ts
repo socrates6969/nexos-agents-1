@@ -87,7 +87,7 @@ export interface PublicUser {
   };
 }
 
-// +200% (3x) profit-maximizing commercial pricing catalog
+// Neural Mesh Pareto-Optimal 2x Lowered Pricing Catalog (Cand_C_Sub100_PLG)
 export const PLAN_CATALOG: Record<
   Exclude<PlanTier, "free_locked">,
   {
@@ -102,16 +102,16 @@ export const PLAN_CATALOG: Record<
 > = {
   builder: {
     name: "Builder",
-    monthlyPriceUsd: 237,
-    annualMonthlyUsd: 189,
+    monthlyPriceUsd: 99,
+    annualMonthlyUsd: 79,
     perSeat: false,
     includedSeats: 1,
     includedTracesK: 50,
   },
   growth: {
     name: "Growth Team",
-    monthlyPriceUsd: 447,
-    annualMonthlyUsd: 357,
+    monthlyPriceUsd: 199,
+    annualMonthlyUsd: 159,
     perSeat: true,
     includedSeats: 3,
     includedTracesK: 250,
@@ -119,16 +119,16 @@ export const PLAN_CATALOG: Record<
   },
   scale: {
     name: "Scale",
-    monthlyPriceUsd: 1497,
-    annualMonthlyUsd: 1197,
+    monthlyPriceUsd: 699,
+    annualMonthlyUsd: 559,
     perSeat: false,
     includedSeats: 10,
     includedTracesK: 1500,
   },
   enterprise: {
     name: "Enterprise",
-    monthlyPriceUsd: 8850,
-    annualMonthlyUsd: 7080,
+    monthlyPriceUsd: 4400,
+    annualMonthlyUsd: 3520,
     perSeat: false,
     includedSeats: 50,
     includedTracesK: 10000,
