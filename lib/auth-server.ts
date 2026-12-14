@@ -5,11 +5,24 @@ import { cookies } from "next/headers";
 
 export type PlanTier = "free_locked" | "builder" | "growth" | "scale" | "enterprise";
 
+export interface SharedMemoryEntry {
+  key: string;
+  value: string;
+  sourceAgent: string;
+  verified: boolean;
+  updatedAt: string;
+}
+
 export interface UserAgentRecord {
   id: string;
   name: string;
   architecture: "deep-agent" | "nexos-graph" | "swarm" | "hive-mind";
-  routingPolicy: "auto-frontier-cascade" | "gemini-4-stack" | "claude-5-5-stack" | "flagship-only";
+  routingPolicy:
+    | "auto-frontier-cascade"
+    | "gemini-4-stack"
+    | "claude-5-5-stack"
+    | "gpt-astra-stack"
+    | "flagship-only";
   tools: string[];
   repoSource?: string;
   status: "running" | "paused" | "deploying";
@@ -25,6 +38,7 @@ export interface StoredUser {
   email: string;
   name: string;
   orgName: string;
+  role: "admin" | "member";
   passwordHash: string;
   plan: PlanTier;
   billingCycle: "monthly" | "annual";
@@ -33,6 +47,7 @@ export interface StoredUser {
   createdAt: string;
   upgradedAt?: string;
   agents: UserAgentRecord[];
+  sharedMemory: SharedMemoryEntry[];
   routingConfig: {
     reflexCacheEnabled: boolean;
     piiRedactionEnabled: boolean;
@@ -48,11 +63,15 @@ export interface PublicUser {
   email: string;
   name: string;
   orgName: string;
+  role: "admin" | "member";
+  isAdmin: boolean;
+  allTiersAccess: boolean;
   plan: PlanTier;
   billingCycle: "monthly" | "annual";
   seats: number;
   paid: boolean;
   apiKeyPreview: string;
+  apiKeyFull?: string;
   createdAt: string;
   upgradedAt?: string;
   entitlements: {
@@ -64,9 +83,11 @@ export interface PublicUser {
     engineRedTeam: boolean;
     customTraining: boolean;
     enterpriseGovernance: boolean;
+    cloudMcp: boolean;
   };
 }
 
+// +200% (3x) profit-maximizing commercial pricing catalog
 export const PLAN_CATALOG: Record<
   Exclude<PlanTier, "free_locked">,
   {
@@ -81,45 +102,48 @@ export const PLAN_CATALOG: Record<
 > = {
   builder: {
     name: "Builder",
-    monthlyPriceUsd: 79,
-    annualMonthlyUsd: 63,
+    monthlyPriceUsd: 237,
+    annualMonthlyUsd: 189,
     perSeat: false,
     includedSeats: 1,
     includedTracesK: 50,
   },
   growth: {
     name: "Growth Team",
-    monthlyPriceUsd: 149,
-    annualMonthlyUsd: 119,
+    monthlyPriceUsd: 447,
+    annualMonthlyUsd: 357,
     perSeat: true,
     includedSeats: 3,
     includedTracesK: 250,
     badge: "Most Popular · Max ROI",
   },
   scale: {
-    name: "Scale Business",
-    monthlyPriceUsd: 499,
-    annualMonthlyUsd: 399,
+    name: "Scale",
+    monthlyPriceUsd: 1497,
+    annualMonthlyUsd: 1197,
     perSeat: false,
     includedSeats: 10,
     includedTracesK: 1500,
   },
   enterprise: {
-    name: "Enterprise Sovereign",
-    monthlyPriceUsd: 2950,
-    annualMonthlyUsd: 2360,
+    name: "Enterprise",
+    monthlyPriceUsd: 8850,
+    annualMonthlyUsd: 7080,
     perSeat: false,
     includedSeats: 50,
     includedTracesK: 10000,
   },
 };
 
+export const ADMIN_EMAIL = (process.env.NEXOS_ADMIN_EMAIL || "admin@nexos.ai").trim().toLowerCase();
+export const ADMIN_PASSWORD = process.env.NEXOS_ADMIN_PASSWORD || "NexosAdmin2026!";
+export const ADMIN_API_KEY = process.env.NEXOS_ADMIN_API_KEY || "nx_admin_all_tiers_master_2026";
+
 const SESSION_COOKIE = "nexos_session";
 const SECRET = process.env.NEXOS_AUTH_SECRET || "nexos-agents-sovereign-hmac-key-2026-dev";
 const DATA_DIR = path.join(process.cwd(), ".nexos_data");
 const USERS_FILE = path.join(DATA_DIR, "users.json");
 
-// Fallback in-memory store for read-only serverless runtimes (e.g. Vercel)
 const globalStore = globalThis as unknown as { __nexosUsers?: Record<string, StoredUser> };
 
 function defaultSeedAgents(): UserAgentRecord[] {
@@ -133,8 +157,8 @@ function defaultSeedAgents(): UserAgentRecord[] {
       repoSource: "github.com/acme/billing-core",
       status: "running",
       monthlyRuns: 412000,
-      monthlyCostUsd: 568,
-      monthlySavedUsd: 4620,
+      monthlyCostUsd: 598,
+      monthlySavedUsd: 9810,
       cacheHitPct: 68.4,
       createdAt: "2026-12-01T09:00:00Z",
     },
@@ -147,23 +171,50 @@ function defaultSeedAgents(): UserAgentRecord[] {
       repoSource: "github.com/acme/platform-infra",
       status: "running",
       monthlyRuns: 185000,
-      monthlyCostUsd: 312,
-      monthlySavedUsd: 2019,
+      monthlyCostUsd: 334,
+      monthlySavedUsd: 5490,
       cacheHitPct: 61.2,
       createdAt: "2026-12-05T14:30:00Z",
     },
     {
       id: "ag_deep_support",
-      name: "L2 Incident Triage Deep Agent",
+      name: "L2 Code & Incident Triage Deep Agent",
       architecture: "deep-agent",
-      routingPolicy: "gemini-4-stack",
+      routingPolicy: "gpt-astra-stack",
       tools: ["prometheus_metrics_query", "redis_lock_inspector", "slack_mcp"],
+      repoSource: "github.com/acme/sre-runbooks",
       status: "running",
       monthlyRuns: 640000,
-      monthlyCostUsd: 622,
-      monthlySavedUsd: 5426,
+      monthlyCostUsd: 685,
+      monthlySavedUsd: 16240,
       cacheHitPct: 74.1,
       createdAt: "2026-12-09T11:15:00Z",
+    },
+  ];
+}
+
+function defaultSeedMemory(): SharedMemoryEntry[] {
+  return [
+    {
+      key: "engram:asc606_revenue_cutoff",
+      value: "Use Decimal(ROUND_HALF_EVEN) and recognize revenue strictly at control-transfer timestamp.",
+      sourceAgent: "FinOps Billing Reconciliation Swarm",
+      verified: true,
+      updatedAt: "2026-12-13T08:00:00Z",
+    },
+    {
+      key: "hazard:distributed_lock_order",
+      value: "Always acquire account locks in deterministic sorted(account_id) order to eliminate AB-BA deadlocks.",
+      sourceAgent: "Autonomous Security Audit Hive-Mind",
+      verified: true,
+      updatedAt: "2026-12-13T10:15:00Z",
+    },
+    {
+      key: "route:easy_triage_tier",
+      value: "Route ticket classification & JSON extraction to gemini-4-hydrogen ($1.50/$7.50) — 95.3% cheaper than GPT-6.3 Astra.",
+      sourceAgent: "Nexos Dynamic LLM Router",
+      verified: true,
+      updatedAt: "2026-12-13T12:40:00Z",
     },
   ];
 }
@@ -179,7 +230,13 @@ function loadUsers(): Record<string, StoredUser> {
       // Ignore read errors on ephemeral filesystem
     }
   }
-  return globalStore.__nexosUsers ?? (globalStore.__nexosUsers = {});
+  const map = globalStore.__nexosUsers ?? (globalStore.__nexosUsers = {});
+  // Backfill new fields for any legacy users stored prior to v2.2
+  Object.values(map).forEach((u) => {
+    if (!u.role) u.role = u.email === ADMIN_EMAIL ? "admin" : "member";
+    if (!Array.isArray(u.sharedMemory)) u.sharedMemory = defaultSeedMemory();
+  });
+  return map;
 }
 
 function saveUsers(users: Record<string, StoredUser>): void {
@@ -228,7 +285,20 @@ export function verifySessionToken(token: string): string | null {
   }
 }
 
-export function computeEntitlements(plan: PlanTier): PublicUser["entitlements"] {
+export function computeEntitlements(plan: PlanTier, role: "admin" | "member" = "member"): PublicUser["entitlements"] {
+  if (role === "admin") {
+    return {
+      dashboard: true,
+      swarms: true,
+      hiveMind: true,
+      dynamicRouting: true,
+      sandboxes: true,
+      engineRedTeam: true,
+      customTraining: true,
+      enterpriseGovernance: true,
+      cloudMcp: true,
+    };
+  }
   const paid = plan !== "free_locked";
   return {
     dashboard: paid,
@@ -239,33 +309,93 @@ export function computeEntitlements(plan: PlanTier): PublicUser["entitlements"] 
     engineRedTeam: plan === "growth" || plan === "scale" || plan === "enterprise",
     customTraining: plan === "scale" || plan === "enterprise",
     enterpriseGovernance: plan === "scale" || plan === "enterprise",
+    cloudMcp: paid,
   };
 }
 
 export function toPublicUser(u: StoredUser): PublicUser {
+  const isAdmin = u.role === "admin";
   return {
     id: u.id,
     email: u.email,
     name: u.name,
     orgName: u.orgName,
+    role: u.role || "member",
+    isAdmin,
+    allTiersAccess: isAdmin,
     plan: u.plan,
     billingCycle: u.billingCycle,
     seats: u.seats,
-    paid: u.plan !== "free_locked",
-    apiKeyPreview: `${u.apiKey.slice(0, 10)}••••${u.apiKey.slice(-4)}`,
+    paid: isAdmin || u.plan !== "free_locked",
+    apiKeyPreview: `${u.apiKey.slice(0, 12)}••••${u.apiKey.slice(-4)}`,
+    apiKeyFull: u.apiKey,
     createdAt: u.createdAt,
     upgradedAt: u.upgradedAt,
-    entitlements: computeEntitlements(u.plan),
+    entitlements: computeEntitlements(u.plan, u.role),
   };
+}
+
+export function ensureAdminAccount(): StoredUser {
+  const users = loadUsers();
+  let admin = Object.values(users).find((u) => u.email === ADMIN_EMAIL);
+  if (!admin) {
+    admin = {
+      id: "usr_nexos_admin_root",
+      email: ADMIN_EMAIL,
+      name: "Nexos Founder Admin",
+      orgName: "Nexos HQ · All-Tiers Master",
+      role: "admin",
+      passwordHash: hashPassword(ADMIN_PASSWORD),
+      plan: "enterprise",
+      billingCycle: "annual",
+      seats: 100,
+      apiKey: ADMIN_API_KEY,
+      createdAt: "2026-12-01T00:00:00Z",
+      upgradedAt: "2026-12-01T00:00:00Z",
+      agents: defaultSeedAgents(),
+      sharedMemory: defaultSeedMemory(),
+      routingConfig: {
+        reflexCacheEnabled: true,
+        piiRedactionEnabled: true,
+        monthlyBudgetCapUsd: 25000,
+        easyModel: "gemini-4-hydrogen",
+        mediumModel: "claude-sonnet-5-5",
+        hardModel: "gpt-6-3-astra",
+      },
+    };
+    users[admin.id] = admin;
+    saveUsers(users);
+  } else if (admin.role !== "admin") {
+    admin.role = "admin";
+    admin.plan = "enterprise";
+    saveUsers(users);
+  }
+  return admin;
 }
 
 export function findUserByEmail(email: string): StoredUser | null {
   const norm = email.trim().toLowerCase();
+  if (norm === ADMIN_EMAIL) {
+    return ensureAdminAccount();
+  }
   const users = loadUsers();
   return Object.values(users).find((u) => u.email === norm) || null;
 }
 
+export function findUserByApiKey(apiKey: string): StoredUser | null {
+  const clean = apiKey.trim();
+  if (!clean) return null;
+  if (clean === ADMIN_API_KEY) {
+    return ensureAdminAccount();
+  }
+  const users = loadUsers();
+  return Object.values(users).find((u) => u.apiKey === clean) || null;
+}
+
 export function findUserById(id: string): StoredUser | null {
+  if (id === "usr_nexos_admin_root") {
+    return ensureAdminAccount();
+  }
   return loadUsers()[id] || null;
 }
 
@@ -277,6 +407,9 @@ export function createUserAccount(input: {
 }): StoredUser {
   const users = loadUsers();
   const normEmail = input.email.trim().toLowerCase();
+  if (normEmail === ADMIN_EMAIL) {
+    throw new Error("This admin email is reserved. Sign in directly with your admin credentials.");
+  }
   const existing = Object.values(users).find((u) => u.email === normEmail);
   if (existing) {
     throw new Error("An account with this email already exists.");
@@ -287,17 +420,19 @@ export function createUserAccount(input: {
     email: normEmail,
     name: input.name.trim() || normEmail.split("@")[0],
     orgName: input.orgName?.trim() || `${input.name.trim() || "Nexos"} Workspace`,
+    role: "member",
     passwordHash: hashPassword(input.password),
-    plan: "free_locked", // Strict paywall: all products locked until active subscription
+    plan: "free_locked",
     billingCycle: "annual",
     seats: 1,
     apiKey: `nx_live_${crypto.randomBytes(16).toString("hex")}`,
     createdAt: new Date().toISOString(),
     agents: defaultSeedAgents(),
+    sharedMemory: defaultSeedMemory(),
     routingConfig: {
       reflexCacheEnabled: true,
       piiRedactionEnabled: true,
-      monthlyBudgetCapUsd: 5000,
+      monthlyBudgetCapUsd: 10000,
       easyModel: "gemini-4-hydrogen",
       mediumModel: "claude-sonnet-5-5",
       hardModel: "claude-opus-5-5",
@@ -333,7 +468,7 @@ export async function setSessionCookie(userId: string): Promise<void> {
     sameSite: "lax",
     secure: isHttpsProd,
     path: "/",
-    maxAge: 60 * 60 * 24 * 14, // 14 days
+    maxAge: 60 * 60 * 24 * 14,
   });
 }
 

@@ -11,11 +11,15 @@ export interface ClientUser {
   email: string;
   name: string;
   orgName: string;
+  role: "admin" | "member";
+  isAdmin: boolean;
+  allTiersAccess: boolean;
   plan: PlanTier;
   billingCycle: "monthly" | "annual";
   seats: number;
   paid: boolean;
   apiKeyPreview: string;
+  apiKeyFull?: string;
   createdAt: string;
   upgradedAt?: string;
   entitlements: {
@@ -27,6 +31,7 @@ export interface ClientUser {
     engineRedTeam: boolean;
     customTraining: boolean;
     enterpriseGovernance: boolean;
+    cloudMcp: boolean;
   };
 }
 
@@ -35,7 +40,11 @@ interface AuthContextValue {
   loading: boolean;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
-  upgradePlan: (plan: Exclude<PlanTier, "free_locked">, billingCycle?: "monthly" | "annual", seats?: number) => Promise<{ ok: boolean; error?: string }>;
+  upgradePlan: (
+    plan: Exclude<PlanTier, "free_locked">,
+    billingCycle?: "monthly" | "annual",
+    seats?: number
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -130,16 +139,17 @@ export function PaywallGate({
     );
   }
 
-  const unlocked = Boolean(user && TIER_RANK[user.plan] >= TIER_RANK[requiredPlan]);
+  // Admin account has unrestricted access across ALL pricing tiers
+  const unlocked = Boolean(user && (user.isAdmin || user.allTiersAccess || TIER_RANK[user.plan] >= TIER_RANK[requiredPlan]));
   if (unlocked) {
     return <>{children}</>;
   }
 
   const planLabels: Record<Exclude<PlanTier, "free_locked">, { name: string; price: string }> = {
-    builder: { name: "Builder", price: "$63/mo billed annually · $79/mo monthly" },
-    growth: { name: "Growth Team", price: "$119/seat billed annually · $149/seat monthly" },
-    scale: { name: "Scale", price: "$399/mo billed annually · $499/mo monthly" },
-    enterprise: { name: "Enterprise", price: "$2,360/mo billed annually · $2,950/mo monthly" },
+    builder: { name: "Builder", price: "$189/mo billed annually · $237/mo monthly" },
+    growth: { name: "Growth Team", price: "$357/seat billed annually · $447/seat monthly" },
+    scale: { name: "Scale", price: "$1,197/mo billed annually · $1,497/mo monthly" },
+    enterprise: { name: "Enterprise", price: "$7,080/mo billed annually · $8,850/mo monthly" },
   };
   const target = planLabels[requiredPlan];
 
@@ -160,17 +170,20 @@ export function PaywallGate({
         Unlock <span className="text-[#7fc8ff]">{featureName}</span>
       </h2>
       <p className="mt-3 text-[17px] text-[#cce9ff]/85 leading-relaxed">
-        All Nexos Agents production runtimes — Swarms, Hive-Minds, Dynamic LLM Routing (Gemini 4 &amp; Claude 5.5), Neural Mesh Reflex Caching, Sandboxes, Engine Red-Teaming, and the Control Plane Dashboard — require an active{" "}
+        All Nexos Agents production runtimes — Swarms, Hive-Minds, Cloud MCP, Dynamic LLM Routing across Claude, Gemini &amp; GPT models, Neural Mesh Reflex Caching, Sandboxes, and the Control Plane Dashboard — require an active{" "}
         <strong className="text-white">{target.name}</strong> subscription ({target.price}).
       </p>
 
       <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         {[
-          "Cut Gemini 4 Carbon & Claude Opus 5.5 bills up to 89.1%",
-          "Unlimited P2P CRDT Swarms & Queen-Worker Hive-Minds",
-          "Avg team recovers 100% of license cost in 14 days",
+          "Cut GPT Astra 6.3, Claude Opus 5.5 & Gemini Carbon bills up to 95.3%",
+          "Cloud MCP + P2P CRDT Swarms & Queen-Worker Hive-Minds",
+          "Avg team recovers 100% of license cost in under 7 days",
         ].map((item) => (
-          <div key={item} className="rounded-xl bg-[#090f1d] border border-[#2f4b68] p-3.5 flex items-start gap-2.5 text-[14px] text-[#e5f4ff]">
+          <div
+            key={item}
+            className="rounded-xl bg-[#090f1d] border border-[#2f4b68] p-3.5 flex items-start gap-2.5 text-[14px] text-[#e5f4ff]"
+          >
             <CheckCircle2 className="w-4 h-4 text-[#7fc8ff] shrink-0 mt-0.5" />
             <span>{item}</span>
           </div>

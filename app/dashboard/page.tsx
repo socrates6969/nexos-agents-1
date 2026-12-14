@@ -34,7 +34,12 @@ interface AgentRecord {
   id: string;
   name: string;
   architecture: "deep-agent" | "nexos-graph" | "swarm" | "hive-mind";
-  routingPolicy: "auto-frontier-cascade" | "gemini-4-stack" | "claude-5-5-stack" | "flagship-only";
+  routingPolicy:
+    | "auto-frontier-cascade"
+    | "gemini-4-stack"
+    | "claude-5-5-stack"
+    | "gpt-astra-stack"
+    | "flagship-only";
   tools: string[];
   repoSource?: string;
   status: "running" | "paused" | "deploying";
@@ -74,7 +79,7 @@ const NAV_ITEMS: { id: TabId; label: string; icon: React.ComponentType<{ classNa
   { id: "evals", label: "Evals & Datasets", icon: FlaskConical },
   { id: "prompts", label: "Prompt Hub & Playground", icon: Terminal },
   { id: "gateway", label: "LLM Gateway & Router", icon: GitBranch },
-  { id: "sandboxes", label: "Sandboxes & Tool MCP", icon: Box },
+  { id: "sandboxes", label: "Cloud MCP & Sandboxes", icon: Box, badge: "MCP" },
   { id: "governance", label: "Registry & Governance", icon: ShieldCheck },
   { id: "billing", label: "Billing & API Keys", icon: CreditCard },
 ];
@@ -342,6 +347,31 @@ function DashboardWorkspace() {
     }
   };
 
+  const [mcpTestOutput, setMcpTestOutput] = useState<string | null>(null);
+  const [mcpRunning, setMcpRunning] = useState(false);
+
+  const testCloudMcp = async (toolName: string, args: Record<string, unknown>) => {
+    setMcpRunning(true);
+    try {
+      const res = await fetch("/api/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: Date.now(),
+          method: "tools/call",
+          params: { name: toolName, arguments: args },
+        }),
+      });
+      const data = await res.json();
+      setMcpTestOutput(JSON.stringify(data.result?.structuredContent || data, null, 2));
+    } catch {
+      setMcpTestOutput("Error calling /api/mcp");
+    } finally {
+      setMcpRunning(false);
+    }
+  };
+
   const selectedTrace = SAMPLE_TRACES.find((t) => t.id === selectedTraceId) || SAMPLE_TRACES[0];
 
   return (
@@ -350,6 +380,11 @@ function DashboardWorkspace() {
       <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-5 mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
+            {user?.isAdmin && (
+              <span className="inline-flex items-center gap-1 font-mono text-[12px] uppercase px-2.5 py-1 rounded bg-[#027a48] text-[#ecfdf3] font-semibold">
+                <Crown className="w-3.5 h-3.5" /> ADMIN · ALL TIERS UNLOCKED
+              </span>
+            )}
             <span className="font-mono text-[12px] uppercase px-2.5 py-1 rounded bg-[#006ddd] text-white font-semibold">
               {user?.plan.toUpperCase()} TIER
             </span>
@@ -479,10 +514,10 @@ function DashboardWorkspace() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display text-[22px] font-semibold text-white">
-                      Dynamic LLM Router Traffic Distribution (Gemini 4 &amp; Claude 5.5)
+                      Dynamic LLM Router Traffic Distribution (Claude, Gemini &amp; GPT)
                     </h2>
                     <p className="font-mono text-[12.5px] text-[#cce9ff]/70">
-                      Live per-turn breakdown showing why your monthly spend dropped -{totals.pctSaved}% with 0 quality loss
+                      Live per-turn breakdown cutting GPT-6.3 Astra, Claude Opus 5.5 &amp; Gemini 4 Carbon spend by -{totals.pctSaved}%
                     </p>
                   </div>
                   <button type="button" onClick={() => setActiveTab("gateway")} className="font-mono text-[13px] text-[#7fc8ff] hover:underline">
@@ -493,10 +528,10 @@ function DashboardWorkspace() {
                 <div className="space-y-3.5">
                   {[
                     { model: "Neural Mesh Reflex Cache ($0.00 / 1M)", pct: 34, color: "bg-[#a6f4c5]", desc: "Verified repeat engrams · 3.1 µs" },
-                    { model: "Gemini 4 Hydrogen ($1.50 / $7.50)", pct: 31, color: "bg-[#7fc8ff]", desc: "Classification, JSON extraction, triage" },
-                    { model: "Claude Sonnet 5.5 ($2.00 / $10.00)", pct: 18, color: "bg-[#006ddd]", desc: "Standard coding, SQL & tool calling" },
-                    { model: "Gemini 4 Neon ($3.00 / $15.00)", pct: 10, color: "bg-[#99d3ff]", desc: "Multi-step reasoning & test synthesis" },
-                    { model: "Claude Opus 5.5 / Gemini 4 Carbon ($4 / $20)", pct: 7, color: "bg-[#d5c3f7]", desc: "Flagship audits, Byzantine logic & escalations" },
+                    { model: "Gemini 4 Hydrogen ($1.50 / $7.50)", pct: 29, color: "bg-[#7fc8ff]", desc: "Classification, JSON extraction, triage" },
+                    { model: "Claude Sonnet 5.5 / GPT-5.3 Codex ($1.75–$2)", pct: 20, color: "bg-[#006ddd]", desc: "Standard coding, SQL & tool calling" },
+                    { model: "GPT-5.4 / Gemini 4 Neon ($2.50–$3 / $15)", pct: 10, color: "bg-[#99d3ff]", desc: "Multi-step reasoning & test synthesis" },
+                    { model: "GPT-6.3 Astra / Claude Opus 5.5 / Gemini Carbon", pct: 7, color: "bg-[#d5c3f7]", desc: "Flagship audits, Byzantine logic & escalations" },
                   ].map((row) => (
                     <div key={row.model} className="space-y-1.5">
                       <div className="flex flex-wrap justify-between font-mono text-[13px]">
@@ -603,10 +638,11 @@ function DashboardWorkspace() {
                         onChange={(e) => setNewPolicy(e.target.value as AgentRecord["routingPolicy"])}
                         className="w-full rounded-lg bg-[#070b14] border border-[#2f4b68] px-3.5 py-2.5 text-white text-[14.5px] focus:outline-none focus:border-[#7fc8ff]"
                       >
-                        <option value="auto-frontier-cascade">Auto Frontier Cascade (Hydrogen → Sonnet 5.5 → Neon → Opus 5.5)</option>
-                        <option value="gemini-4-stack">Gemini 4 Stack (Hydrogen → Neon → Carbon)</option>
-                        <option value="claude-5-5-stack">Claude 5.5 Stack (Sonnet 5.5 → Opus 5.5)</option>
-                        <option value="flagship-only">Flagship Only (Opus 5.5 / Carbon + Reflex Cache)</option>
+                        <option value="auto-frontier-cascade">Auto Frontier Cascade (Hydrogen → Sonnet/Codex → GPT-5.4 → Astra/Opus)</option>
+                        <option value="gpt-astra-stack">OpenAI GPT Stack (Codex 5.3 → GPT-5.4 → GPT-6.3 Astra)</option>
+                        <option value="claude-5-5-stack">Anthropic Claude Stack (Sonnet 5.5 → Opus 5.5)</option>
+                        <option value="gemini-4-stack">Google Gemini 4 Stack (Hydrogen → Neon → Carbon)</option>
+                        <option value="flagship-only">Flagship Only (Astra 6.3 / Opus 5.5 / Carbon + Reflex Cache)</option>
                       </select>
                     </div>
                     <div>
@@ -1060,6 +1096,8 @@ function DashboardWorkspace() {
                     className="w-full rounded-lg bg-[#070b14] border border-[#2f4b68] px-3.5 py-2.5 text-white font-mono text-[13.5px]"
                   >
                     <option value="claude-sonnet-5-5">Claude Sonnet 5.5 ($2.00/$10.00)</option>
+                    <option value="gpt-5-3-codex">GPT-5.3 Codex ($1.75/$14.00)</option>
+                    <option value="gpt-5-4">GPT-5.4 ($2.50/$15.00)</option>
                     <option value="gemini-4-neon">Gemini 4 Neon ($3.00/$15.00)</option>
                   </select>
                 </div>
@@ -1070,6 +1108,8 @@ function DashboardWorkspace() {
                     onChange={(e) => setRoutingConfig({ ...routingConfig, hardModel: e.target.value })}
                     className="w-full rounded-lg bg-[#070b14] border border-[#2f4b68] px-3.5 py-2.5 text-white font-mono text-[13.5px]"
                   >
+                    <option value="gpt-6-3-astra">GPT-6.3 Astra ($10.00/$50.00)</option>
+                    <option value="gpt-6-2-astra">GPT-6.2 Astra ($8.00/$40.00)</option>
                     <option value="claude-opus-5-5">Claude Opus 5.5 ($4.00/$20.00)</option>
                     <option value="gemini-4-carbon">Gemini 4 Carbon ($4.00/$20.00)</option>
                     <option value="gemini-4-neon">Gemini 4 Neon ($3.00/$15.00)</option>
@@ -1099,43 +1139,155 @@ function DashboardWorkspace() {
             </div>
           )}
 
-          {/* TAB 8: SANDBOXES & TOOL GATEWAY */}
+          {/* TAB 8: CLOUD MCP CONNECT & SANDBOXES */}
           {activeTab === "sandboxes" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-6 space-y-4">
-                <h2 className="font-display text-[22px] font-semibold text-white">Firecracker MicroVM Sandboxes</h2>
-                <div className="space-y-2.5 font-mono text-[13.5px]">
-                  <div className="flex justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
-                    <span>Warm Pool Status</span>
-                    <span className="text-[#a6f4c5]">24 VMs ready (390 ms boot)</span>
+            <div className="space-y-6">
+              {/* Hosted Cloud MCP Zero-Download Connect Card */}
+              <div className="rounded-2xl bg-[#0d1322] border-2 border-[#7fc8ff]/60 p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-mono text-[12px] uppercase text-[#a6f4c5] font-semibold">
+                      Zero-Download Cloud MCP + Local PyPI / npm Bridge
+                    </div>
+                    <h2 className="font-display text-[24px] font-semibold text-white mt-0.5">
+                      Connect Nexos Neural Mesh to Claude Code, VS Code, Codex, Antigravity &amp; Online LLMs
+                    </h2>
                   </div>
-                  <div className="flex justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
-                    <span>Egress Network Policy</span>
-                    <span className="text-[#7fc8ff]">Zero-Trust Allowlist</span>
+                  <span className="font-mono text-[12px] px-3 py-1 rounded bg-[#027a48]/25 text-[#a6f4c5]">
+                    LIVE · POST /api/mcp
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="rounded-xl bg-[#070b14] border border-[#2f4b68] p-4 space-y-2">
+                    <div className="font-mono text-[12px] text-[#7fc8ff] font-semibold">
+                      OPTION A · CLOUD MCP (Zero Download — Claude.ai, ChatGPT/Codex Web, Antigravity, VS Code, Claude Code)
+                    </div>
+                    <pre className="text-[12.5px] font-mono text-[#e5f4ff] overflow-x-auto leading-relaxed">
+{`{
+  "mcpServers": {
+    "nexos-cloud": {
+      "url": "https://your-nexos-domain.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${user?.apiKeyFull || user?.apiKeyPreview || "nx_live_..."}"
+      }
+    }
+  }
+}`}
+                    </pre>
                   </div>
-                  <div className="flex justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
-                    <span>Post-Task Scrubbing</span>
-                    <span className="text-[#a6f4c5]">100% Ephemeral Wipe</span>
+
+                  <div className="rounded-xl bg-[#070b14] border border-[#2f4b68] p-4 space-y-2">
+                    <div className="font-mono text-[12px] text-[#a6f4c5] font-semibold">
+                      OPTION B · LOCAL EDITORS, CLI &amp; LOCAL OLLAMA (PyPI + npm)
+                    </div>
+                    <pre className="text-[12.5px] font-mono text-[#e5f4ff] overflow-x-auto leading-relaxed">
+{`# 1. Install SDK via PyPI or npm
+pip install nexos-sdk
+npm install -g @nexos/sdk
+
+# 2. Add to Claude Code CLI or Codex CLI
+claude mcp add --transport http nexos https://your-nexos-domain.com/api/mcp \\
+  --header "Authorization: Bearer ${user?.apiKeyFull || "nx_live_..."}"`}
+                    </pre>
                   </div>
+                </div>
+
+                {/* Live Interactive Cloud MCP Tester */}
+                <div className="space-y-3 pt-2">
+                  <div className="font-mono text-[12.5px] text-[#cce9ff]/80">
+                    Test your live hosted Cloud MCP endpoint right now (POST /api/mcp):
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      disabled={mcpRunning}
+                      onClick={() =>
+                        testCloudMcp("nexos_pick_agent", {
+                          prompt: "Audit our Stripe multi-currency settlement webhook for race conditions and ASC-606 compliance.",
+                        })
+                      }
+                      className="btn-primary-dark !py-2 !px-4 !text-[13px]"
+                    >
+                      Test nexos_pick_agent
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mcpRunning}
+                      onClick={() =>
+                        testCloudMcp("nexos_route_llm", {
+                          prompt: "Classify support ticket #991 into BILLING or BUG and return strict JSON.",
+                        })
+                      }
+                      className="btn-secondary-dark !py-2 !px-4 !text-[13px]"
+                    >
+                      Test nexos_route_llm
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mcpRunning}
+                      onClick={() =>
+                        testCloudMcp("nexos_predict_hazards", {
+                          prompt: "Add concurrent payment ledger transfers with async locks and SQL updates.",
+                        })
+                      }
+                      className="btn-secondary-dark !py-2 !px-4 !text-[13px]"
+                    >
+                      Test nexos_predict_hazards
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mcpRunning}
+                      onClick={() => testCloudMcp("nexos_shared_memory_read", {})}
+                      className="btn-secondary-dark !py-2 !px-4 !text-[13px]"
+                    >
+                      Test nexos_shared_memory_read
+                    </button>
+                  </div>
+                  {mcpTestOutput && (
+                    <pre className="rounded-xl bg-[#070b14] border border-[#7fc8ff]/50 p-4 font-mono text-[12.5px] text-[#a6f4c5] overflow-x-auto max-h-[260px]">
+                      {mcpTestOutput}
+                    </pre>
+                  )}
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-6 space-y-4">
-                <h2 className="font-display text-[22px] font-semibold text-white">MCP Tool Gateway &amp; OAuth Vault</h2>
-                <div className="space-y-2.5 font-mono text-[13.5px]">
-                  {[
-                    { tool: "github_mcp", scope: "PR read/write · OAuth Scoped", state: "Connected" },
-                    { tool: "stripe_mcp", scope: "Ledger read-only · SOX Audited", state: "Connected" },
-                    { tool: "slack_mcp", scope: "#sre-alerts · Rate limited 60/m", state: "Connected" },
-                  ].map((t) => (
-                    <div key={t.tool} className="flex items-center justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
-                      <div>
-                        <div className="text-white font-semibold">{t.tool}</div>
-                        <div className="text-[12px] text-[#cce9ff]/65">{t.scope}</div>
-                      </div>
-                      <span className="text-[#a6f4c5] text-[12px]">● {t.state}</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-6 space-y-4">
+                  <h2 className="font-display text-[22px] font-semibold text-white">Firecracker MicroVM Sandboxes</h2>
+                  <div className="space-y-2.5 font-mono text-[13.5px]">
+                    <div className="flex justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
+                      <span>Warm Pool Status</span>
+                      <span className="text-[#a6f4c5]">24 VMs ready (390 ms boot)</span>
                     </div>
-                  ))}
+                    <div className="flex justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
+                      <span>Egress Network Policy</span>
+                      <span className="text-[#7fc8ff]">Zero-Trust Allowlist</span>
+                    </div>
+                    <div className="flex justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
+                      <span>Post-Task Scrubbing</span>
+                      <span className="text-[#a6f4c5]">100% Ephemeral Wipe</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-6 space-y-4">
+                  <h2 className="font-display text-[22px] font-semibold text-white">MCP Tool Gateway &amp; OAuth Vault</h2>
+                  <div className="space-y-2.5 font-mono text-[13.5px]">
+                    {[
+                      { tool: "nexos-cloud (/api/mcp)", scope: "8 Neural Mesh & Swarm MCP tools", state: "Live" },
+                      { tool: "github_mcp", scope: "PR read/write · OAuth Scoped", state: "Connected" },
+                      { tool: "stripe_mcp", scope: "Ledger read-only · SOX Audited", state: "Connected" },
+                    ].map((t) => (
+                      <div key={t.tool} className="flex items-center justify-between p-3 rounded-lg bg-[#070b14] border border-[#2f4b68]/60">
+                        <div>
+                          <div className="text-white font-semibold">{t.tool}</div>
+                          <div className="text-[12px] text-[#cce9ff]/65">{t.scope}</div>
+                        </div>
+                        <span className="text-[#a6f4c5] text-[12px]">● {t.state}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1183,27 +1335,34 @@ function DashboardWorkspace() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-[13.5px]">
                   <div className="p-4 rounded-xl bg-[#070b14] border border-[#2f4b68]">
-                    <div className="text-[#cce9ff]/60 text-[12px]">NEXOS_API_KEY (SDK &amp; Gateway)</div>
-                    <div className="text-white text-[15px] mt-1">{user?.apiKeyPreview}</div>
+                    <div className="text-[#cce9ff]/60 text-[12px]">NEXOS_API_KEY (Cloud MCP, PyPI &amp; npm SDK)</div>
+                    <div className="text-white text-[14px] mt-1 break-all">{user?.apiKeyFull || user?.apiKeyPreview}</div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#070b14] border border-[#2f4b68]">
                     <div className="text-[#cce9ff]/60 text-[12px]">ACTIVE COMMERCIAL PLAN</div>
                     <div className="text-[#a6f4c5] text-[15px] mt-1 uppercase">
-                      {user?.plan} · {user?.billingCycle} ({user?.seats} seat{user?.seats === 1 ? "" : "s"})
+                      {user?.isAdmin ? "ADMIN MASTER · ALL TIERS UNLOCKED" : `${user?.plan} · ${user?.billingCycle}`} ({user?.seats} seat{user?.seats === 1 ? "" : "s"})
                     </div>
                   </div>
                 </div>
               </div>
 
               <div className="rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-6 space-y-4">
-                <h3 className="font-display text-[22px] font-semibold text-white">Upgrade Subscription Tier</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-[22px] font-semibold text-white">
+                    {user?.isAdmin ? "Admin All-Tiers Switcher (Instant Access to Every Tier)" : "Upgrade Subscription Tier"}
+                  </h3>
+                  {user?.isAdmin && (
+                    <span className="font-mono text-[12px] text-[#a6f4c5]">Admin keeps 100% entitlements in every tier</span>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                   {(
                     [
-                      { id: "builder", name: "Builder", price: "$79/mo", note: "Swarms + Dynamic Router" },
-                      { id: "growth", name: "Growth Team", price: "$149/seat/mo", note: "Adds Hive-Minds + Sandboxes" },
-                      { id: "scale", name: "Scale Business", price: "$499/mo", note: "10 Seats + Custom Training" },
-                      { id: "enterprise", name: "Enterprise", price: "$2,950/mo", note: "BYOC VPC + ZDR + 99.99% SLA" },
+                      { id: "builder", name: "Builder", price: "$237/mo", note: "Swarms + Cloud MCP + Router" },
+                      { id: "growth", name: "Growth Team", price: "$447/seat/mo", note: "Adds Hive-Minds + Sandboxes" },
+                      { id: "scale", name: "Scale", price: "$1,497/mo", note: "10 Seats + Custom Training" },
+                      { id: "enterprise", name: "Enterprise", price: "$8,850/mo", note: "BYOC VPC + ZDR + 99.99% SLA" },
                     ] as const
                   ).map((tier) => {
                     const isCurrent = user?.plan === tier.id;

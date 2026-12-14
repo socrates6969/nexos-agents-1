@@ -83,7 +83,7 @@ export default function NeuralMeshPage() {
             </p>
             <div className="flex flex-wrap gap-4 pt-3">
               <a href="#frontier-savings" className="btn-primary-dark">
-                Inspect Gemini 4 &amp; Claude 5.5 Savings
+                Inspect Claude, Gemini &amp; GPT Savings
               </a>
               <a href="#trainer" className="btn-secondary-dark">
                 Custom Domain Agent Trainer <ArrowUpRight className="w-4 h-4" />

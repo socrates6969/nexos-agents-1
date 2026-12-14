@@ -18,10 +18,14 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 FRONTIER_MODELS: Dict[str, Dict[str, Any]] = {
     "reflex-cache-0tok": {"name": "Neural Mesh Reflex Cache", "provider": "Nexos Mesh", "tier": "reflex", "input_per_1m": 0.0, "output_per_1m": 0.0},
     "gemini-4-hydrogen": {"name": "Gemini 4 Hydrogen", "provider": "Google", "tier": "fast", "input_per_1m": 1.50, "output_per_1m": 7.50},
+    "gpt-5-3-codex": {"name": "GPT-5.3 Codex", "provider": "OpenAI", "tier": "balanced", "input_per_1m": 1.75, "output_per_1m": 14.00},
     "claude-sonnet-5-5": {"name": "Claude Sonnet 5.5", "provider": "Anthropic", "tier": "balanced", "input_per_1m": 2.00, "output_per_1m": 10.00},
+    "gpt-5-4": {"name": "GPT-5.4", "provider": "OpenAI", "tier": "advanced", "input_per_1m": 2.50, "output_per_1m": 15.00},
     "gemini-4-neon": {"name": "Gemini 4 Neon", "provider": "Google", "tier": "advanced", "input_per_1m": 3.00, "output_per_1m": 15.00},
     "gemini-4-carbon": {"name": "Gemini 4 Carbon", "provider": "Google", "tier": "flagship", "input_per_1m": 4.00, "output_per_1m": 20.00},
     "claude-opus-5-5": {"name": "Claude Opus 5.5", "provider": "Anthropic", "tier": "flagship", "input_per_1m": 4.00, "output_per_1m": 20.00},
+    "gpt-6-2-astra": {"name": "GPT-6.2 Astra", "provider": "OpenAI", "tier": "flagship", "input_per_1m": 8.00, "output_per_1m": 40.00},
+    "gpt-6-3-astra": {"name": "GPT-6.3 Astra", "provider": "OpenAI", "tier": "flagship", "input_per_1m": 10.00, "output_per_1m": 50.00},
 }
 
 
@@ -218,3 +222,36 @@ class HiveQueen:
             ballots = [{p["id"]: (9 if p["specialty"] == spec else 4 if p["worker"] == wid else 1) for p in props} for wid, _ in self.workers]
             results.append({"phase": spec, "routed_model": route.selected_model, "consensus": self.tally_quadratic(props, ballots)})
         return {"queen_id": self.queen_id, "status": "CONVERGED", "phases": results}
+
+
+class NexosCloudMcpClient:
+    """Connects Python scripts, local Ollama agents, or CLI tools directly to hosted Nexos Cloud MCP (/api/mcp)."""
+
+    def __init__(self, api_key: str, base_url: str = "http://localhost:3055") -> None:
+        self.api_key = api_key
+        self.endpoint = f"{base_url.rstrip('/')}/api/mcp"
+
+    def call_tool(self, tool_name: str, arguments: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        import json
+        import urllib.request
+
+        payload = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": int(time.time() * 1000),
+                "method": "tools/call",
+                "params": {"name": tool_name, "arguments": arguments or {}},
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            self.endpoint,
+            data=payload,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data.get("result", {}).get("structuredContent", data)

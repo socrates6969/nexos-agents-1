@@ -221,7 +221,7 @@ export function ProductPageTemplate({ spec }: { spec: ProductSpec }) {
               </Link>
             </div>
             <div className="font-mono text-[12.5px] text-[#99d3ff]/80">
-              Commercial license required · Included in Builder ($79/mo) &amp; Growth Team ($149/seat/mo)
+              Commercial license required · Included in Builder ($237/mo) &amp; Growth Team ($447/seat/mo)
             </div>
           </div>
 

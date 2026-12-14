@@ -7,7 +7,8 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
-  if (user.plan === "free_locked") {
+  const isAdmin = user.role === "admin";
+  if (!isAdmin && user.plan === "free_locked") {
     return NextResponse.json(
       { error: "Active paid plan required to access the Nexos Control Plane.", paywall: true },
       { status: 402 }
@@ -16,6 +17,7 @@ export async function GET() {
   return NextResponse.json({
     user: toPublicUser(user),
     agents: user.agents,
+    sharedMemory: user.sharedMemory,
     routingConfig: user.routingConfig,
   });
 }
@@ -25,7 +27,8 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
-  if (user.plan === "free_locked") {
+  const isAdmin = user.role === "admin";
+  if (!isAdmin && user.plan === "free_locked") {
     return NextResponse.json({ error: "Active paid plan required.", paywall: true }, { status: 402 });
   }
 
@@ -35,9 +38,9 @@ export async function POST(req: Request) {
 
     if (action === "create_agent") {
       const arch = body.architecture || "swarm";
-      if (arch === "hive-mind" && user.plan === "builder") {
+      if (!isAdmin && arch === "hive-mind" && user.plan === "builder") {
         return NextResponse.json(
-          { error: "Hive-Mind clusters require Growth Team ($149/seat) or higher.", paywall: true },
+          { error: "Hive-Mind clusters require Growth Team ($447/seat) or higher.", paywall: true },
           { status: 402 }
         );
       }
@@ -49,10 +52,10 @@ export async function POST(req: Request) {
         tools: Array.isArray(body.tools) ? body.tools.slice(0, 8) : ["sandbox_pytest", "github_mcp"],
         repoSource: body.repoSource ? String(body.repoSource).slice(0, 120) : undefined,
         status: "running",
-        monthlyRuns: 12500,
-        monthlyCostUsd: 18,
-        monthlySavedUsd: 142,
-        cacheHitPct: 64.0,
+        monthlyRuns: 24000,
+        monthlyCostUsd: 34,
+        monthlySavedUsd: 420,
+        cacheHitPct: 66.0,
         createdAt: new Date().toISOString(),
       };
       user.agents = [newAgent, ...user.agents];
@@ -88,6 +91,24 @@ export async function POST(req: Request) {
       };
       updateUser(user);
       return NextResponse.json({ ok: true, routingConfig: user.routingConfig });
+    }
+
+    if (action === "write_memory") {
+      const key = String(body.key || "").trim().slice(0, 80);
+      const value = String(body.value || "").trim().slice(0, 400);
+      if (!key || !value) {
+        return NextResponse.json({ error: "Both memory key and value are required." }, { status: 400 });
+      }
+      const entry = {
+        key,
+        value,
+        sourceAgent: String(body.sourceAgent || "Control Plane").slice(0, 60),
+        verified: true,
+        updatedAt: new Date().toISOString(),
+      };
+      user.sharedMemory = [entry, ...user.sharedMemory.filter((m) => m.key !== key)].slice(0, 50);
+      updateUser(user);
+      return NextResponse.json({ ok: true, sharedMemory: user.sharedMemory });
     }
 
     return NextResponse.json({ error: "Unsupported action." }, { status: 400 });

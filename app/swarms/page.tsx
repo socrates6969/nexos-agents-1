@@ -428,11 +428,11 @@ export default function SwarmsPage() {
           <div className="rounded-2xl bg-[#030710] text-white p-8 sm:p-10 border border-[#2f4b68] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="max-w-2xl space-y-2">
               <div className="inline-flex items-center gap-2 font-mono text-[13px] text-[#7fc8ff]">
-                <Lock className="w-4 h-4" /> Included in Builder ($79/mo) &amp; Above
+                <Lock className="w-4 h-4" /> Included in Builder ($237/mo) &amp; Above
               </div>
               <h3 className="font-display text-[30px] font-light">Ready to orchestrate managed Swarms?</h3>
               <p className="text-[16px] text-[#cce9ff]/80">
-                Unlock unlimited CRDT Swarm clusters, real-time span waterfalls, and automated Gemini 4 &amp; Claude 5.5 cost optimization inside the Nexos Control Plane.
+                Unlock unlimited CRDT Swarm clusters, Cloud MCP, real-time span waterfalls, and automated Claude, Gemini &amp; GPT cost optimization inside the Nexos Control Plane.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">

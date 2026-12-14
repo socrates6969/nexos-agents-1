@@ -23,7 +23,7 @@ const HERO_SCENES = [
     id: "founders",
     src: "/hero/founders-rocket.jpg",
     label: "03 · Pioneers",
-    caption: "Multi-Model Frontier Routing — Gemini 4 & Claude 5.5 Orchestrated as One",
+    caption: "Multi-Model Frontier Routing — Claude, Gemini & GPT Orchestrated as One",
     position: "object-[68%_center]",
   },
 ];
@@ -121,7 +121,7 @@ export function HeroArtCarousel() {
             <p className="mt-4 max-w-2xl font-display text-[20px] sm:text-[24px] font-light text-[#e5f4ff] leading-snug drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
               Orchestrate Decentralized <strong className="font-medium text-[#7fc8ff]">Swarms</strong>,{" "}
               <strong className="font-medium text-[#7fc8ff]">Hive-Minds</strong>, and{" "}
-              <strong className="font-medium text-[#7fc8ff]">Dynamic LLM Routing</strong> across Gemini 4 &amp; Claude 5.5 — cutting token spend up to 89.1%.
+              <strong className="font-medium text-[#7fc8ff]">Dynamic LLM Routing</strong> across Claude, Gemini &amp; GPT models — cutting token spend up to 95.6%.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3.5">
@@ -141,10 +141,10 @@ export function HeroArtCarousel() {
           <div className="mt-10 flex flex-col xl:flex-row xl:items-end justify-between gap-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-4xl">
               {[
-                { icon: Zap, label: "Frontier Spend Cut", val: "Up to -89.1% vs Opus 5.5" },
+                { icon: Zap, label: "Frontier Spend Cut", val: "Up to -95.6% vs GPT Astra" },
                 { icon: Network, label: "CRDT Swarms", val: "Work-stealing + 3.1 µs IPC" },
                 { icon: Cpu, label: "Hive-Mind Voting", val: "Quadratic C(v)=v² consensus" },
-                { icon: ShieldCheck, label: "Dynamic Router", val: "Gemini 4 & Claude 5.5" },
+                { icon: ShieldCheck, label: "Dynamic Router", val: "Claude · Gemini · GPT" },
               ].map((item) => {
                 const Icon = item.icon;
                 return (

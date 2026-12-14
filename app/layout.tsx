@@ -20,9 +20,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nexos: Swarms, Hive-Minds, Dynamic LLM Routing & Self-Evolving Agents",
+  title: "Nexos: Swarms, Hive-Minds, Cloud MCP & Dynamic Routing for Claude, Gemini & GPT",
   description:
-    "Orchestrate decentralized CRDT Swarms, Queen-Worker Hive-Minds, and Dynamic LLM Routing across Gemini 4 (Hydrogen, Neon, Carbon) and Claude 5.5 (Sonnet, Opus). Cut token bills up to 89.1% with Neural Mesh.",
+    "Orchestrate decentralized CRDT Swarms, Queen-Worker Hive-Minds, Cloud MCP, and Dynamic LLM Routing across Claude 5.5, Gemini 4, and GPT-6.3 Astra / GPT-5.4. Cut frontier LLM bills up to 95.6% with Neural Mesh.",
 };
 
 export default function RootLayout({

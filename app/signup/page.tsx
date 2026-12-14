@@ -7,10 +7,10 @@ import { UserPlus, ArrowRight, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 const PLAN_NAMES: Record<string, string> = {
-  builder: "Builder ($63/mo annual · $79/mo monthly)",
-  growth: "Growth Team ($119/seat annual · $149/seat monthly)",
-  scale: "Scale ($399/mo annual · $499/mo monthly)",
-  enterprise: "Enterprise ($2,360/mo annual · $2,950/mo monthly)",
+  builder: "Builder ($189/mo annual · $237/mo monthly)",
+  growth: "Growth Team ($357/seat annual · $447/seat monthly)",
+  scale: "Scale ($1,197/mo annual · $1,497/mo monthly)",
+  enterprise: "Enterprise ($7,080/mo annual · $8,850/mo monthly)",
 };
 
 export default function SignupPage() {
@@ -65,7 +65,7 @@ export default function SignupPage() {
           </div>
           <h1 className="font-display text-[34px] font-light text-white">Get started with Nexos</h1>
           <p className="text-[15px] text-[#cce9ff]/75 mt-1">
-            Create your account, activate your plan, and start saving up to 89.1% on Gemini 4 &amp; Claude 5.5 agent bills.
+            Create your account, activate your plan, and start saving up to 95.6% on Claude, Gemini &amp; GPT agent bills.
           </p>
         </div>
 

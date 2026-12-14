@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, ArrowRight, Sparkles } from "lucide-react";
+import { Lock, ArrowRight, Sparkles, Crown } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 export default function LoginPage() {
@@ -33,13 +33,13 @@ export default function LoginPage() {
     router.push("/dashboard");
   };
 
-  const handleDemo = async () => {
+  const handleQuickAuth = async (mode: "admin" | "demo") => {
     setSubmitting(true);
     setError(null);
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ demoMode: true }),
+      body: JSON.stringify(mode === "admin" ? { adminMode: true } : { demoMode: true }),
     });
     setSubmitting(false);
     if (res.ok) {
@@ -53,11 +53,11 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-2xl border border-[#2f4b68] bg-[#0d1322] p-8 sm:p-10 shadow-2xl space-y-6">
         <div>
           <div className="inline-flex items-center gap-2 font-mono text-[12.5px] text-[#7fc8ff] mb-2">
-            <Lock className="w-4 h-4" /> Nexos Cloud Control Plane
+            <Lock className="w-4 h-4" /> Nexos Cloud Control Plane &amp; MCP
           </div>
           <h1 className="font-display text-[34px] font-light text-white">Sign in to Nexos</h1>
           <p className="text-[15px] text-[#cce9ff]/75 mt-1">
-            Access your Swarms, Hive-Minds, Dynamic LLM Router, and Observability Dashboard.
+            Access your Swarms, Hive-Minds, Cloud MCP, and Dynamic LLM Router across Claude, Gemini &amp; GPT.
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="founder@company.com"
+              placeholder="admin@nexos.ai"
               className="w-full rounded-lg bg-[#070b14] border border-[#2f4b68] px-4 py-3 text-[15px] text-white focus:outline-none focus:border-[#7fc8ff]"
             />
           </div>
@@ -97,20 +97,32 @@ export default function LoginPage() {
 
         <div className="relative py-1">
           <div className="h-px bg-[#2f4b68]/60" />
-          <span className="absolute left-1/2 -translate-x-1/2 -top-2 bg-[#0d1322] px-3 font-mono text-[12px] text-[#cce9ff]/60">
-            OR TEST PAYWALL FLOW
+          <span className="absolute left-1/2 -translate-x-1/2 -top-2 bg-[#0d1322] px-3 font-mono text-[11.5px] text-[#cce9ff]/60 whitespace-nowrap">
+            QUICK ACCESS WORKSPACES
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={handleDemo}
-          disabled={submitting}
-          className="btn-secondary-dark w-full !py-3"
-        >
-          <Sparkles className="w-4 h-4 text-[#7fc8ff]" />
-          Continue with Demo Founder Account
-        </button>
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={() => handleQuickAuth("admin")}
+            disabled={submitting}
+            className="w-full py-3 px-4 rounded-lg bg-[#006ddd] hover:bg-[#0058b8] text-white font-mono text-[13.5px] font-semibold flex items-center justify-center gap-2 transition-colors shadow-md"
+          >
+            <Crown className="w-4 h-4 text-[#e5f4ff]" />
+            Admin Sign In (All Pricing Tiers Unlocked)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleQuickAuth("demo")}
+            disabled={submitting}
+            className="btn-secondary-dark w-full !py-2.5"
+          >
+            <Sparkles className="w-4 h-4 text-[#7fc8ff]" />
+            Test Paywalled Customer Account
+          </button>
+        </div>
 
         <p className="text-center font-mono text-[13px] text-[#cce9ff]/70">
           New to Nexos?{" "}

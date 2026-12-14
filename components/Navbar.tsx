@@ -77,7 +77,7 @@ const COLLECTIVE_AND_OSS = [
   {
     name: "Dynamic LLM Routing",
     href: "/llm-routing",
-    desc: "Per-turn routing across Gemini 4 & Claude 5.5 — save up to 89.1%",
+    desc: "Per-turn routing across Claude, Gemini & GPT — save up to 95.6%",
     highlight: true,
   },
   {
@@ -96,7 +96,7 @@ const RESOURCES = [
   { name: "Documentation Hub", href: "/docs", desc: "Full guides for Build, Deploy, Eval, Observe, Govern & Gateways" },
   { name: "Build Overview", href: "/docs/build-overview", desc: "Architecture patterns from Swarms & Hive-Minds to low-level graphs" },
   { name: "Govern & Agent Registry", href: "/docs/langsmith/govern-overview", desc: "RBAC, ABAC, Tool Gateway & org-wide agent inventory" },
-  { name: "Frontier Savings Study", href: "/llm-routing", desc: "Gemini 4 (Hydrogen/Neon/Carbon) vs Claude 5.5 (Sonnet/Opus) proof" },
+  { name: "Frontier Savings Study", href: "/llm-routing", desc: "Claude 5.5, Gemini 4 & GPT-6.3 Astra / GPT-5.4 token savings proof" },
   { name: "Customer Stories", href: "/customers", desc: "Production metrics from enterprise teams scaling agents" },
 ];
 
@@ -247,9 +247,9 @@ export function Navbar() {
           <span className="truncate">
             <strong className="font-semibold">Nexos v2 Launch:</strong>{" "}
             <span className="hidden md:inline">
-              Swarms, Hive-Minds &amp; Dynamic LLM Routing — cut Gemini 4 &amp; Claude 5.5 bills up to 89.1%.
+              Swarms, Hive-Minds, Cloud MCP &amp; Dynamic Routing — cut Claude, Gemini &amp; GPT bills up to 95.6%.
             </span>
-            <span className="md:hidden">Swarms, Hive-Minds &amp; -89.1% Frontier Routing</span>
+            <span className="md:hidden">Swarms, Hive-Minds &amp; -95.6% Claude/Gemini/GPT Savings</span>
           </span>
           <span className="opacity-50 hidden sm:inline">|</span>
           <Link
@@ -430,7 +430,7 @@ export function Navbar() {
                         : "bg-[#7a2e0e]/45 border-[#f79009]/65 text-[#fec84b]"
                     }`}
                   >
-                    {user.paid ? user.plan : "Paywall Locked"}
+                    {user.isAdmin ? "ADMIN · ALL TIERS" : user.paid ? user.plan : "Paywall Locked"}
                   </Link>
                   <button
                     type="button"

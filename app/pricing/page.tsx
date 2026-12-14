@@ -38,34 +38,34 @@ const PAID_TIERS: TierCard[] = [
     name: "Builder",
     tag: "Solo & Indie",
     subtitle: "For solo AI engineers & indie startups shipping production agents.",
-    monthlyPrice: 79,
-    annualMonthlyPrice: 63,
+    monthlyPrice: 237,
+    annualMonthlyPrice: 189,
     unit: "/mo",
-    subnote: "1 seat · 50k base traces/mo · Serverless Agent Server",
+    subnote: "1 seat · 50k base traces/mo · Cloud MCP + Agent Server",
     cta: "Start Builder",
     featured: false,
     bullets: [
-      "Full Nexos Control Plane & OTel Tracing",
+      "Full Nexos Control Plane, Cloud MCP & Tracing",
       "Decentralized CRDT Swarms + 3.1 µs IPC",
-      "Dynamic LLM Routing (Gemini 4 & Claude 5.5)",
+      "Dynamic Routing across Claude, Gemini & GPT",
       "Neural Mesh Reflex Cache + Python & TS SDK",
     ],
   },
   {
     id: "growth",
     name: "Growth Team",
-    tag: "Most Popular · 8x ROI",
+    tag: "Most Popular · 10x ROI",
     subtitle: "For engineering teams scaling Swarms, Hive-Minds & Sandboxes.",
-    monthlyPrice: 149,
-    annualMonthlyPrice: 119,
+    monthlyPrice: 447,
+    annualMonthlyPrice: 357,
     unit: "/seat/mo",
-    subnote: "Min 3 seats · 250k base traces/mo · ~9-day payback",
+    subnote: "Min 3 seats · 250k base traces/mo · ~4-day payback",
     cta: "Unlock Growth Team",
     featured: true,
     bullets: [
       "Queen-Worker Hive-Minds + Quadratic Voting",
       "Firecracker MicroVM Sandboxes & Red-Teaming",
-      "Unlimited CRDT Swarms & Annotation Queues",
+      "Unlimited CRDT Swarms & Cloud MCP Tools",
       "Shared Org Neural Mesh · Priority Support",
     ],
   },
@@ -74,10 +74,10 @@ const PAID_TIERS: TierCard[] = [
     name: "Scale",
     tag: "High-Volume Org",
     subtitle: "For scaling companies training domain agents on private repos.",
-    monthlyPrice: 499,
-    annualMonthlyPrice: 399,
+    monthlyPrice: 1497,
+    annualMonthlyPrice: 1197,
     unit: "/mo",
-    subnote: "10 seats included ($129/extra) · 1.5M traces/mo",
+    subnote: "10 seats included ($387/extra) · 1.5M traces/mo",
     cta: "Unlock Scale",
     featured: false,
     bullets: [
@@ -92,8 +92,8 @@ const PAID_TIERS: TierCard[] = [
     name: "Enterprise",
     tag: "Sovereign VPC",
     subtitle: "For regulated organizations requiring BYOC VPC & air-gapped ZDR.",
-    monthlyPrice: 2950,
-    annualMonthlyPrice: 2360,
+    monthlyPrice: 8850,
+    annualMonthlyPrice: 7080,
     unit: "/mo",
     subnote: "50 seats included · 10M traces/mo · Custom commit",
     cta: "Activate Enterprise",
@@ -111,6 +111,18 @@ const FRONTIER_BASELINES: Record<
   string,
   { label: string; shortName: string; traditionalPer1MRunsUsd: number; nexosRoutedPer1MRunsUsd: number }
 > = {
+  "gpt-6-3-astra": {
+    label: "GPT-6.3 Astra ($10.00 / $50.00 per 1M)",
+    shortName: "GPT-6.3 Astra",
+    traditionalPer1MRunsUsd: 31500,
+    nexosRoutedPer1MRunsUsd: 1378,
+  },
+  "gpt-6-2-astra": {
+    label: "GPT-6.2 Astra ($8.00 / $40.00 per 1M)",
+    shortName: "GPT-6.2 Astra",
+    traditionalPer1MRunsUsd: 25200,
+    nexosRoutedPer1MRunsUsd: 1378,
+  },
   "claude-opus-5-5": {
     label: "Claude Opus 5.5 ($4.00 / $20.00 per 1M)",
     shortName: "Claude Opus 5.5",
@@ -127,6 +139,18 @@ const FRONTIER_BASELINES: Record<
     label: "Gemini 4 Neon ($3.00 / $15.00 per 1M)",
     shortName: "Gemini 4 Neon",
     traditionalPer1MRunsUsd: 9450,
+    nexosRoutedPer1MRunsUsd: 1378,
+  },
+  "gpt-5-4": {
+    label: "GPT-5.4 ($2.50 / $15.00 per 1M)",
+    shortName: "GPT-5.4",
+    traditionalPer1MRunsUsd: 8750,
+    nexosRoutedPer1MRunsUsd: 1378,
+  },
+  "gpt-5-3-codex": {
+    label: "GPT-5.3 Codex ($1.75 / $14.00 per 1M)",
+    shortName: "GPT-5.3 Codex",
+    traditionalPer1MRunsUsd: 7350,
     nexosRoutedPer1MRunsUsd: 1378,
   },
   "claude-sonnet-5-5": {
@@ -154,7 +178,7 @@ const MATRIX_ROWS: {
   { feature: "Included Base OTel Traces / Month", builder: "50,000", growth: "250,000", scale: "1,500,000", enterprise: "10,000,000+" },
   { feature: "Decentralized CRDT Swarms (Work-Stealing)", builder: true, growth: "Unlimited", scale: "Unlimited", enterprise: "Air-Gapped Mesh" },
   { feature: "Queen-Worker Hive-Minds + Quadratic Voting", builder: false, growth: true, scale: true, enterprise: "Custom Quorums" },
-  { feature: "Dynamic LLM Router (Gemini 4 & Claude 5.5)", builder: true, growth: true, scale: "Custom Weights", enterprise: "Private Endpoints" },
+  { feature: "Dynamic LLM Router (Claude, Gemini & GPT)", builder: true, growth: true, scale: "Custom Weights", enterprise: "Private Endpoints" },
   { feature: "Firecracker MicroVM Sandboxes & Red-Teaming", builder: false, growth: true, scale: true, enterprise: "Custom Images" },
   { feature: "Custom Domain Agent Trainer (Repos & SOPs)", builder: false, growth: false, scale: true, enterprise: "VPC Federated" },
   { feature: "Governance, SSO/SCIM, ZDR & Uptime SLA", builder: "Standard Auth", growth: "Team Roles", scale: "RBAC · 99.95%", enterprise: "SAML/ZDR · 99.99%" },
@@ -163,19 +187,19 @@ const MATRIX_ROWS: {
 const PRICING_FAQS = [
   {
     q: "Why does Nexos require a commercial plan instead of a free compute tier?",
-    a: "Rather than subsidizing unmonetized hobbyist clusters with inflated overage fees, 100% of our Rust Neural Mesh infrastructure, Firecracker MicroVM pools, and Reflex Cache nodes are dedicated to paying production teams. Most teams running Gemini 4 or Claude 5.5 recover their entire Nexos subscription inside the first 10–14 days from token savings alone.",
+    a: "Rather than subsidizing unmonetized hobbyist clusters with inflated overage fees, 100% of our Rust Neural Mesh infrastructure, Cloud MCP gateways, Firecracker MicroVM pools, and Reflex Cache nodes are dedicated to paying production teams. Teams running GPT-6.3 Astra, Claude Opus 5.5, or Gemini 4 Carbon typically recover their entire Nexos subscription inside the first 2–7 days from token savings alone.",
   },
   {
-    q: "How does Dynamic LLM Routing save up to 89.1% without losing accuracy?",
-    a: "Nexos combines Ephemeral Harness v2 prompt compression (-64.4% prompt tokens), zero-token Reflex Cache hits for verified repeats, and a sub-2ms complexity router that dispatches easy triage to Gemini 4 Hydrogen ($1.50/$7.50) and medium coding to Claude Sonnet 5.5 ($2/$10), escalating automatically to Claude Opus 5.5 or Gemini 4 Carbon ($4/$20) whenever epistemic complexity or confidence checks demand flagship depth.",
+    q: "How does Dynamic LLM Routing save up to 95.6% without losing accuracy?",
+    a: "Nexos combines Ephemeral Harness v2 prompt compression (-64.4% prompt tokens), zero-token Reflex Cache hits for verified repeats, and a sub-2ms complexity router that dispatches routine triage to Gemini 4 Hydrogen ($1.50/$7.50) and coding to Claude Sonnet 5.5 ($2/$10) or GPT-5.3 Codex ($1.75/$14), escalating automatically to GPT-6.3 Astra ($10/$50), Claude Opus 5.5 ($4/$20), or Gemini 4 Carbon ($4/$20) only when epistemic complexity demands flagship depth.",
   },
   {
-    q: "What is the difference between Swarms (Builder+) and Hive-Minds (Growth+)?",
-    a: "Swarms are leaderless P2P agent clusters using LWW-Element-Set CRDT gossip and work-stealing for maximum horizontal throughput and crash tolerance. Hive-Minds add a hierarchical Queen planner and Quadratic Voting C(v)=v² consensus across specialist workers for mission-critical engineering, security, and financial decisions.",
+    q: "How do I connect Nexos to Claude Code, VS Code, Codex, Antigravity, or online Claude/ChatGPT?",
+    a: "For cloud web apps (Claude.ai, ChatGPT/Codex online) and modern editors, just add our hosted Remote MCP URL (/api/mcp) with your Nexos API key — zero downloads required. For local CLI workflows and local Ollama/vLLM models, install pip install nexos-sdk or npm i -g @nexos/sdk to run the local stdio bridge synced with your online Neural Mesh agents.",
   },
   {
-    q: "Do we bring our own Gemini 4 and Claude 5.5 API keys?",
-    a: "Yes — Nexos connects cleanly to your existing Google Vertex/AI Studio and Anthropic accounts with zero markup on provider tokens, or routes through our managed multi-provider failover gateway with inline PII redaction and hard spend caps.",
+    q: "Do we bring our own Claude, Gemini, and GPT API keys?",
+    a: "Yes — Nexos connects cleanly to your existing Anthropic, Google Vertex/AI Studio, OpenAI, and local Ollama endpoints with zero markup on provider tokens, or routes through our managed multi-provider failover gateway with inline PII redaction and hard spend caps.",
   },
   {
     q: "Can we switch plans or add seats at any time?",
@@ -197,7 +221,7 @@ export default function PricingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // ROI Calculator State
-  const [selectedBaseline, setSelectedBaseline] = useState<string>("claude-opus-5-5");
+  const [selectedBaseline, setSelectedBaseline] = useState<string>("gpt-6-3-astra");
   const [seats, setSeats] = useState(5);
   const [monthlyRunsM, setMonthlyRunsM] = useState(1.5);
 
@@ -215,7 +239,7 @@ export default function PricingPage() {
   const base = FRONTIER_BASELINES[selectedBaseline];
   const traditionalLlmBill = Math.round(base.traditionalPer1MRunsUsd * monthlyRunsM);
   const nexosLlmBill = Math.round(base.nexosRoutedPer1MRunsUsd * monthlyRunsM);
-  const seatUnit = billingCycle === "annual" ? 119 : 149;
+  const seatUnit = billingCycle === "annual" ? 357 : 447;
   const nexosLicense = seats * seatUnit;
   const nexosTotal = nexosLlmBill + nexosLicense;
   const grossLlmSavings = Math.max(0, traditionalLlmBill - nexosLlmBill);
@@ -263,7 +287,7 @@ export default function PricingPage() {
               Pricing engineered for immediate positive ROI
             </h1>
             <p className="mt-4 text-[17.5px] sm:text-[18.5px] text-[#030710]/72 leading-relaxed">
-              Every plan unlocks dedicated Rust Neural Mesh compute, Dynamic LLM Routing across Gemini 4 &amp; Claude 5.5, and the Nexos Control Plane — cutting external model bills up to 89.1%.
+              Every plan unlocks dedicated Rust Neural Mesh compute, Cloud MCP, Dynamic LLM Routing across Claude, Gemini &amp; GPT models, and the Nexos Control Plane — cutting external API bills up to 95.6%.
             </p>
 
             {/* Annual vs Monthly Toggle */}
@@ -489,7 +513,7 @@ export default function PricingPage() {
                 Dedicated Rust Neural Mesh compute &amp; zero markup on frontier tokens
               </div>
               <p className="text-[15.5px] text-[#030710]/75 max-w-3xl leading-relaxed">
-                Bring your own Gemini 4 and Claude 5.5 API keys. Nexos compresses prompts by 64.4%, resolves verified repeat runs at $0 via Reflex Cache, and dynamically routes every turn — recovering 100% of license spend in under 2 weeks.
+                Bring your own Claude, Gemini, and GPT API keys (or connect local Ollama models). Nexos compresses prompts by 64.4%, resolves verified repeat runs at $0 via Reflex Cache, and dynamically routes every turn — recovering 100% of license spend in days.
               </p>
             </div>
             <Link href={user ? "/dashboard" : "/login"} className="btn-primary-light shrink-0">
@@ -692,12 +716,12 @@ export default function PricingPage() {
                 <thead>
                   <tr className="bg-[#f8fbff] border-b border-[#dae1e6] font-mono text-[13px] text-[#030710]">
                     <th className="p-4 sm:p-5">Capability / Resource</th>
-                    <th className="p-4 sm:p-5">Builder ({fmtUsd(billingCycle === "annual" ? 63 : 79)})</th>
+                    <th className="p-4 sm:p-5">Builder ({fmtUsd(billingCycle === "annual" ? 189 : 237)})</th>
                     <th className="p-4 sm:p-5 bg-[#e5f4ff]/70 text-[#006ddd] font-semibold">
-                      Growth ({fmtUsd(billingCycle === "annual" ? 119 : 149)}/seat)
+                      Growth ({fmtUsd(billingCycle === "annual" ? 357 : 447)}/seat)
                     </th>
-                    <th className="p-4 sm:p-5">Scale ({fmtUsd(billingCycle === "annual" ? 399 : 499)})</th>
-                    <th className="p-4 sm:p-5">Enterprise ({fmtUsd(billingCycle === "annual" ? 2360 : 2950)})</th>
+                    <th className="p-4 sm:p-5">Scale ({fmtUsd(billingCycle === "annual" ? 1197 : 1497)})</th>
+                    <th className="p-4 sm:p-5">Enterprise ({fmtUsd(billingCycle === "annual" ? 7080 : 8850)})</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#e6eef5] text-[14.5px]">

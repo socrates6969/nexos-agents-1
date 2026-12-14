@@ -108,7 +108,7 @@ export function Footer() {
             </Link>
           </div>
           <p className="mt-6 text-[17px] text-[#cce9ff]/80 max-w-xl leading-relaxed">
-            Use Nexos, the self-evolving agent platform with Swarms, Hive-Minds, Dynamic LLM Routing across Gemini 4 &amp; Claude 5.5, and Neural Mesh memory.
+            Use Nexos, the self-evolving agent platform with Swarms, Hive-Minds, Cloud MCP, Dynamic LLM Routing across Claude, Gemini &amp; GPT models, and Neural Mesh memory.
           </p>
         </div>
       </div>

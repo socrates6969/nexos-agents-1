@@ -390,11 +390,11 @@ export default function HiveMindPage() {
           <div className="rounded-2xl bg-[#030710] text-white p-8 sm:p-10 border border-[#2f4b68] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="max-w-2xl space-y-2">
               <div className="inline-flex items-center gap-2 font-mono text-[13px] text-[#7fc8ff]">
-                <ShieldCheck className="w-4 h-4" /> Included in Growth Team ($149/seat) &amp; Enterprise
+                <ShieldCheck className="w-4 h-4" /> Included in Growth Team ($447/seat) &amp; Enterprise
               </div>
               <h3 className="font-display text-[30px] font-light">Deploy your first Hive-Mind Cluster</h3>
               <p className="text-[16px] text-[#cce9ff]/80">
-                Give your teams Queen-Worker planning, Quadratic Voting guardrails, and shared HiveMemoryBank inside the paywalled Nexos Control Plane.
+                Give your teams Queen-Worker planning, Quadratic Voting guardrails across Claude, Gemini &amp; GPT models, and shared HiveMemoryBank inside the Nexos Control Plane.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">

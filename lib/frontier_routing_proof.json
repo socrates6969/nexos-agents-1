@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-13T07:09:13Z",
+  "timestamp": "2026-12-14T00:42:00Z",
   "local_routing_experiment": {
     "always_strong_7b": {
       "accuracy_pct": 75.0,
@@ -10,7 +10,7 @@
           "difficulty": "easy",
           "routed_tier": "medium",
           "model_used": "qwen2.5-coder:7b",
-          "mapped_frontier": "claude-opus-5-5",
+          "mapped_frontier": "claude-opus-5-5 / gpt-6-3-astra",
           "passed": false,
           "prompt_tokens": 72,
           "completion_tokens": 7,
@@ -21,7 +21,7 @@
           "difficulty": "easy",
           "routed_tier": "easy",
           "model_used": "qwen2.5-coder:7b",
-          "mapped_frontier": "claude-opus-5-5",
+          "mapped_frontier": "claude-opus-5-5 / gpt-6-3-astra",
           "passed": true,
           "prompt_tokens": 75,
           "completion_tokens": 10,
@@ -32,7 +32,7 @@
           "difficulty": "medium",
           "routed_tier": "medium",
           "model_used": "qwen2.5-coder:7b",
-          "mapped_frontier": "claude-opus-5-5",
+          "mapped_frontier": "claude-opus-5-5 / gpt-6-3-astra",
           "passed": true,
           "prompt_tokens": 62,
           "completion_tokens": 33,
@@ -43,7 +43,7 @@
           "difficulty": "hard",
           "routed_tier": "hard",
           "model_used": "qwen2.5-coder:7b",
-          "mapped_frontier": "claude-opus-5-5",
+          "mapped_frontier": "claude-opus-5-5 / gpt-6-3-astra",
           "passed": true,
           "prompt_tokens": 89,
           "completion_tokens": 113,
@@ -110,7 +110,7 @@
           "difficulty": "easy",
           "routed_tier": "medium",
           "model_used": "qwen3.5:4b",
-          "mapped_frontier": "gemini-4-neon / claude-sonnet-5-5",
+          "mapped_frontier": "claude-sonnet-5-5 / gpt-5-3-codex",
           "passed": true,
           "prompt_tokens": 76,
           "completion_tokens": 8,
@@ -132,7 +132,7 @@
           "difficulty": "medium",
           "routed_tier": "medium",
           "model_used": "qwen3.5:4b",
-          "mapped_frontier": "gemini-4-neon / claude-sonnet-5-5",
+          "mapped_frontier": "gpt-5-4 / gemini-4-neon",
           "passed": true,
           "prompt_tokens": 66,
           "completion_tokens": 34,
@@ -143,7 +143,7 @@
           "difficulty": "hard",
           "routed_tier": "hard",
           "model_used": "qwen2.5-coder:7b",
-          "mapped_frontier": "claude-opus-5-5 / gemini-4-carbon",
+          "mapped_frontier": "gpt-6-3-astra / claude-opus-5-5 / gemini-4-carbon",
           "passed": true,
           "prompt_tokens": 89,
           "completion_tokens": 113,
@@ -153,50 +153,91 @@
     }
   },
   "research_synthesis": {
-    "does_routing_alter_performance": "No degradation when paired with complexity gating + confidence escalation. Peer-reviewed RouteLLM (LMSYS) retains 95%+ of flagship quality while routing only 14-26% of prompts to flagship models (-50% to -85% cost), and FrugalGPT achieves up to +4% HIGHER accuracy than a single flagship model by matching specialist strengths while cutting cost up to 98%. When combined with Nexos Neural Mesh Ephemeral Harness (-64.4% input tokens) and verified Reflex Caching (0 tokens on repeats), total frontier API spend drops 85% to 92% while preserving or improving unit-test accuracy.",
-    "token_vs_cost_distinction": "Pure LLM routing primarily cuts COST PER TOKEN (routing 55% of turns from $4/$20 Opus 5.5/Carbon down to $1.50/$7.50 Hydrogen), whereas Neural Mesh Ephemeral Harness + Reflex Cache cuts the ACTUAL NUMBER OF TOKENS SENT (-60% cold, -88.6% evolved). Combining both multiplies savings: fewer tokens \u00d7 dramatically cheaper per-token tier!"
+    "does_routing_alter_performance": "No degradation when paired with complexity gating + confidence escalation. Peer-reviewed RouteLLM (LMSYS) retains 95%+ of flagship quality while routing only 14-26% of prompts to flagship models (-50% to -85% cost), and FrugalGPT achieves up to +4% HIGHER accuracy than a single flagship model while cutting cost up to 98%. Across Claude, Gemini, and GPT (including GPT-6.3 Astra reasoning models), combining Neural Mesh Ephemeral Harness (-64.4% input tokens), Reflex Cache (0 tokens on repeats), and Dynamic Routing cuts API spend 70.8% to 95.6%.",
+    "token_vs_cost_distinction": "Pure LLM routing cuts COST PER TOKEN (routing routine turns away from $10/$50 GPT-6.3 Astra and $4/$20 Claude Opus 5.5 / Gemini 4 Carbon down to $1.50/$7.50 Gemini 4 Hydrogen or $1.75/$14 GPT-5.3 Codex), whereas Neural Mesh cuts the ACTUAL NUMBER OF TOKENS SENT (-64.4% prompt cold, 0 tokens cached). Combining both multiplies savings across all three frontier families."
   },
   "frontier_models_comparison": [
     {
-      "id": "gemini-4-hydrogen",
-      "name": "Gemini 4 Hydrogen",
-      "provider": "Google",
-      "tier": "fast",
-      "input_per_1m": 1.5,
-      "output_per_1m": 7.5,
-      "cached_read_per_1m": 0.075,
+      "id": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "provider": "OpenAI (GPT)",
+      "family": "gpt",
+      "tier": "ultra-flagship",
+      "input_per_1m": 10.0,
+      "output_per_1m": 50.0,
+      "cached_read_per_1m": 1.0,
       "per_1m_runs": {
-        "traditional_stateless_usd": 4725.0,
-        "neural_mesh_cold_usd": 2112.6,
-        "neural_mesh_evolved_usd": 950.67,
+        "traditional_stateless_usd": 31500.0,
+        "neural_mesh_cold_usd": 14084.0,
+        "neural_mesh_evolved_usd": 6337.8,
         "neural_mesh_plus_routing_usd": 1378.47,
         "cold_savings_pct": 55.3,
         "evolved_savings_pct": 79.9,
-        "mesh_plus_routing_savings_pct": 70.8
+        "mesh_plus_routing_savings_pct": 95.6
       }
     },
     {
-      "id": "claude-sonnet-5-5",
-      "name": "Claude Sonnet 5.5",
-      "provider": "Anthropic",
-      "tier": "balanced",
-      "input_per_1m": 2.0,
-      "output_per_1m": 10.0,
-      "cached_read_per_1m": 0.1,
+      "id": "gpt-6-2-astra",
+      "name": "GPT-6.2 Astra",
+      "provider": "OpenAI (GPT)",
+      "family": "gpt",
+      "tier": "flagship",
+      "input_per_1m": 8.0,
+      "output_per_1m": 40.0,
+      "cached_read_per_1m": 0.4,
       "per_1m_runs": {
-        "traditional_stateless_usd": 6300.0,
-        "neural_mesh_cold_usd": 2816.8,
-        "neural_mesh_evolved_usd": 1267.56,
+        "traditional_stateless_usd": 25200.0,
+        "neural_mesh_cold_usd": 11267.2,
+        "neural_mesh_evolved_usd": 5070.24,
         "neural_mesh_plus_routing_usd": 1378.47,
         "cold_savings_pct": 55.3,
         "evolved_savings_pct": 79.9,
-        "mesh_plus_routing_savings_pct": 78.1
+        "mesh_plus_routing_savings_pct": 94.5
+      }
+    },
+    {
+      "id": "claude-opus-5-5",
+      "name": "Claude Opus 5.5",
+      "provider": "Anthropic (Claude)",
+      "family": "claude",
+      "tier": "flagship",
+      "input_per_1m": 4.0,
+      "output_per_1m": 20.0,
+      "cached_read_per_1m": 0.2,
+      "per_1m_runs": {
+        "traditional_stateless_usd": 12600.0,
+        "neural_mesh_cold_usd": 5633.6,
+        "neural_mesh_evolved_usd": 2535.12,
+        "neural_mesh_plus_routing_usd": 1378.47,
+        "cold_savings_pct": 55.3,
+        "evolved_savings_pct": 79.9,
+        "mesh_plus_routing_savings_pct": 89.1
+      }
+    },
+    {
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "provider": "Google (Gemini)",
+      "family": "gemini",
+      "tier": "flagship",
+      "input_per_1m": 4.0,
+      "output_per_1m": 20.0,
+      "cached_read_per_1m": 0.2,
+      "per_1m_runs": {
+        "traditional_stateless_usd": 12600.0,
+        "neural_mesh_cold_usd": 5633.6,
+        "neural_mesh_evolved_usd": 2535.12,
+        "neural_mesh_plus_routing_usd": 1378.47,
+        "cold_savings_pct": 55.3,
+        "evolved_savings_pct": 79.9,
+        "mesh_plus_routing_savings_pct": 89.1
       }
     },
     {
       "id": "gemini-4-neon",
       "name": "Gemini 4 Neon",
-      "provider": "Google",
+      "provider": "Google (Gemini)",
+      "family": "gemini",
       "tier": "advanced",
       "input_per_1m": 3.0,
       "output_per_1m": 15.0,
@@ -212,39 +253,79 @@
       }
     },
     {
-      "id": "gemini-4-carbon",
-      "name": "Gemini 4 Carbon",
-      "provider": "Google",
-      "tier": "flagship",
-      "input_per_1m": 4.0,
-      "output_per_1m": 20.0,
-      "cached_read_per_1m": 0.2,
+      "id": "gpt-5-4",
+      "name": "GPT-5.4",
+      "provider": "OpenAI (GPT)",
+      "family": "gpt",
+      "tier": "advanced",
+      "input_per_1m": 2.5,
+      "output_per_1m": 15.0,
+      "cached_read_per_1m": 0.25,
       "per_1m_runs": {
-        "traditional_stateless_usd": 12600.0,
-        "neural_mesh_cold_usd": 5633.6,
-        "neural_mesh_evolved_usd": 2535.12,
+        "traditional_stateless_usd": 8750.0,
+        "neural_mesh_cold_usd": 3976.0,
+        "neural_mesh_evolved_usd": 1789.2,
         "neural_mesh_plus_routing_usd": 1378.47,
-        "cold_savings_pct": 55.3,
-        "evolved_savings_pct": 79.9,
-        "mesh_plus_routing_savings_pct": 89.1
+        "cold_savings_pct": 54.6,
+        "evolved_savings_pct": 79.6,
+        "mesh_plus_routing_savings_pct": 84.2
       }
     },
     {
-      "id": "claude-opus-5-5",
-      "name": "Claude Opus 5.5",
-      "provider": "Anthropic",
-      "tier": "flagship",
-      "input_per_1m": 4.0,
-      "output_per_1m": 20.0,
-      "cached_read_per_1m": 0.2,
+      "id": "gpt-5-3-codex",
+      "name": "GPT-5.3 Codex",
+      "provider": "OpenAI (GPT)",
+      "family": "gpt",
+      "tier": "coding",
+      "input_per_1m": 1.75,
+      "output_per_1m": 14.0,
+      "cached_read_per_1m": 0.175,
       "per_1m_runs": {
-        "traditional_stateless_usd": 12600.0,
-        "neural_mesh_cold_usd": 5633.6,
-        "neural_mesh_evolved_usd": 2535.12,
+        "traditional_stateless_usd": 7350.0,
+        "neural_mesh_cold_usd": 3420.2,
+        "neural_mesh_evolved_usd": 1539.09,
+        "neural_mesh_plus_routing_usd": 1378.47,
+        "cold_savings_pct": 53.5,
+        "evolved_savings_pct": 79.1,
+        "mesh_plus_routing_savings_pct": 81.2
+      }
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "provider": "Anthropic (Claude)",
+      "family": "claude",
+      "tier": "balanced",
+      "input_per_1m": 2.0,
+      "output_per_1m": 10.0,
+      "cached_read_per_1m": 0.1,
+      "per_1m_runs": {
+        "traditional_stateless_usd": 6300.0,
+        "neural_mesh_cold_usd": 2816.8,
+        "neural_mesh_evolved_usd": 1267.56,
         "neural_mesh_plus_routing_usd": 1378.47,
         "cold_savings_pct": 55.3,
         "evolved_savings_pct": 79.9,
-        "mesh_plus_routing_savings_pct": 89.1
+        "mesh_plus_routing_savings_pct": 78.1
+      }
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "provider": "Google (Gemini)",
+      "family": "gemini",
+      "tier": "fast",
+      "input_per_1m": 1.5,
+      "output_per_1m": 7.5,
+      "cached_read_per_1m": 0.075,
+      "per_1m_runs": {
+        "traditional_stateless_usd": 4725.0,
+        "neural_mesh_cold_usd": 2112.6,
+        "neural_mesh_evolved_usd": 950.67,
+        "neural_mesh_plus_routing_usd": 1378.47,
+        "cold_savings_pct": 55.3,
+        "evolved_savings_pct": 79.9,
+        "mesh_plus_routing_savings_pct": 70.8
       }
     }
   ]

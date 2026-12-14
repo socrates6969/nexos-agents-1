@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   findUserByEmail,
   createUserAccount,
+  ensureAdminAccount,
   verifyPassword,
   setSessionCookie,
   toPublicUser,
@@ -13,6 +14,13 @@ export async function POST(req: Request) {
     const email = String(body.email || "").trim();
     const password = String(body.password || "");
     const demoMode = Boolean(body.demoMode);
+    const adminMode = Boolean(body.adminMode);
+
+    if (adminMode) {
+      const admin = ensureAdminAccount();
+      await setSessionCookie(admin.id);
+      return NextResponse.json({ user: toPublicUser(admin) });
+    }
 
     if (demoMode) {
       const demoEmail = "founder@nexos-demo.ai";

@@ -11,15 +11,19 @@
 export type FrontierModelId =
   | "reflex-cache-0tok"
   | "gemini-4-hydrogen"
+  | "gpt-5-3-codex"
   | "claude-sonnet-5-5"
+  | "gpt-5-4"
   | "gemini-4-neon"
   | "gemini-4-carbon"
-  | "claude-opus-5-5";
+  | "claude-opus-5-5"
+  | "gpt-6-2-astra"
+  | "gpt-6-3-astra";
 
 export interface ModelPricingSpec {
   id: FrontierModelId;
   name: string;
-  provider: "Nexos Mesh" | "Google" | "Anthropic";
+  provider: "Nexos Mesh" | "Google" | "Anthropic" | "OpenAI";
   tier: "reflex" | "fast" | "balanced" | "advanced" | "flagship";
   inputPer1M: number;
   outputPer1M: number;
@@ -45,6 +49,15 @@ export const FRONTIER_MODEL_CATALOG: Record<FrontierModelId, ModelPricingSpec> =
     outputPer1M: 7.5,
     cachedReadPer1M: 0.075,
   },
+  "gpt-5-3-codex": {
+    id: "gpt-5-3-codex",
+    name: "GPT-5.3 Codex",
+    provider: "OpenAI",
+    tier: "balanced",
+    inputPer1M: 1.75,
+    outputPer1M: 14.0,
+    cachedReadPer1M: 0.175,
+  },
   "claude-sonnet-5-5": {
     id: "claude-sonnet-5-5",
     name: "Claude Sonnet 5.5",
@@ -53,6 +66,15 @@ export const FRONTIER_MODEL_CATALOG: Record<FrontierModelId, ModelPricingSpec> =
     inputPer1M: 2.0,
     outputPer1M: 10.0,
     cachedReadPer1M: 0.1,
+  },
+  "gpt-5-4": {
+    id: "gpt-5-4",
+    name: "GPT-5.4",
+    provider: "OpenAI",
+    tier: "advanced",
+    inputPer1M: 2.5,
+    outputPer1M: 15.0,
+    cachedReadPer1M: 0.25,
   },
   "gemini-4-neon": {
     id: "gemini-4-neon",
@@ -80,6 +102,24 @@ export const FRONTIER_MODEL_CATALOG: Record<FrontierModelId, ModelPricingSpec> =
     inputPer1M: 4.0,
     outputPer1M: 20.0,
     cachedReadPer1M: 0.2,
+  },
+  "gpt-6-2-astra": {
+    id: "gpt-6-2-astra",
+    name: "GPT-6.2 Astra",
+    provider: "OpenAI",
+    tier: "flagship",
+    inputPer1M: 8.0,
+    outputPer1M: 40.0,
+    cachedReadPer1M: 0.4,
+  },
+  "gpt-6-3-astra": {
+    id: "gpt-6-3-astra",
+    name: "GPT-6.3 Astra",
+    provider: "OpenAI",
+    tier: "flagship",
+    inputPer1M: 10.0,
+    outputPer1M: 50.0,
+    cachedReadPer1M: 1.0,
   },
 };
 
@@ -411,16 +451,38 @@ export class NexosHive {
 }
 
 /**
- * Authenticated Nexos Control Plane Client
+ * Authenticated Nexos Control Plane & Cloud MCP Client
+ * Works from VS Code, Claude Code, Codex, Node.js, or Local Ollama wrappers.
  */
 export class NexosClient {
   constructor(private config: { apiKey: string; baseUrl?: string }) {}
 
-  public async verifyEntitlement(): Promise<{ plan: string; paid: boolean; swarmsEnabled: boolean; hiveMindEnabled: boolean }> {
-    const base = this.config.baseUrl || "https://api.nexosagents.com";
-    const res = await fetch(`${base}/api/auth/me`, {
+  private get base(): string {
+    return (this.config.baseUrl || "https://your-nexos-domain.com").replace(/\/$/, "");
+  }
+
+  public async verifyEntitlement(): Promise<{ plan: string; paid: boolean; isAdmin?: boolean }> {
+    const res = await fetch(`${this.base}/api/auth/me`, {
       headers: { Authorization: `Bearer ${this.config.apiKey}` },
     });
     return res.json();
+  }
+
+  public async callMcpTool(toolName: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    const res = await fetch(`${this.base}/api/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.config.apiKey}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: Date.now(),
+        method: "tools/call",
+        params: { name: toolName, arguments: args },
+      }),
+    });
+    const data = await res.json();
+    return data.result?.structuredContent ?? data;
   }
 }
