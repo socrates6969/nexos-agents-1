@@ -1,22 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Check,
+  Minus,
   Sparkles,
   Calculator,
   ArrowUpRight,
   Lock,
   ShieldCheck,
   TrendingUp,
+  ChevronDown,
+  Zap,
+  CheckCircle2,
 } from "lucide-react";
 import { PlanTier, useAuth } from "@/components/AuthProvider";
 
 interface TierCard {
   id: Exclude<PlanTier, "free_locked">;
   name: string;
+  tag: string;
   subtitle: string;
   monthlyPrice: number;
   annualMonthlyPrice: number;
@@ -24,7 +29,6 @@ interface TierCard {
   subnote: string;
   cta: string;
   featured: boolean;
-  badge?: string;
   bullets: string[];
 }
 
@@ -32,113 +36,181 @@ const PAID_TIERS: TierCard[] = [
   {
     id: "builder",
     name: "Builder",
+    tag: "Solo & Indie",
     subtitle: "For solo AI engineers & indie startups shipping production agents.",
     monthlyPrice: 79,
     annualMonthlyPrice: 63,
-    unit: "/ month",
-    subnote: "1 seat included · 50k base traces/mo · zero free freeloader tier",
-    cta: "Unlock Builder",
+    unit: "/mo",
+    subnote: "1 seat · 50k base traces/mo · Serverless Agent Server",
+    cta: "Start Builder",
     featured: false,
     bullets: [
-      "Full Nexos Control Plane Dashboard & OTel Tracing",
-      "Decentralized CRDT Swarms + 3.1 µs Zero-Copy IPC",
-      "Dynamic LLM Routing (Gemini 4 & Claude 5.5) + Reflex Cache",
-      "1 Serverless Agent Server included · Python & TS v2 SDK",
+      "Full Nexos Control Plane & OTel Tracing",
+      "Decentralized CRDT Swarms + 3.1 µs IPC",
+      "Dynamic LLM Routing (Gemini 4 & Claude 5.5)",
+      "Neural Mesh Reflex Cache + Python & TS SDK",
     ],
   },
   {
     id: "growth",
     name: "Growth Team",
-    subtitle: "Profit-maximizing flagship for engineering teams scaling Swarms & Hive-Minds.",
+    tag: "Most Popular · 8x ROI",
+    subtitle: "For engineering teams scaling Swarms, Hive-Minds & Sandboxes.",
     monthlyPrice: 149,
     annualMonthlyPrice: 119,
-    unit: "/ seat / mo",
-    subnote: "min 3 seats · 250k base traces/mo · recovers license cost in ~9 days",
+    unit: "/seat/mo",
+    subnote: "Min 3 seats · 250k base traces/mo · ~9-day payback",
     cta: "Unlock Growth Team",
     featured: true,
-    badge: "Most Popular · 8x Avg Frontier LLM ROI",
     bullets: [
-      "Queen-Worker Hive-Minds + Quadratic Voting C(v)=v²",
-      "Firecracker MicroVM Sandboxes & Nexos Engine Red-Teaming",
-      "Unlimited CRDT Swarms & Prompt Hub Annotation Queues",
-      "Shared Org Neural Mesh Memory · Priority Support",
+      "Queen-Worker Hive-Minds + Quadratic Voting",
+      "Firecracker MicroVM Sandboxes & Red-Teaming",
+      "Unlimited CRDT Swarms & Annotation Queues",
+      "Shared Org Neural Mesh · Priority Support",
     ],
   },
   {
     id: "scale",
-    name: "Scale Business",
-    subtitle: "For fast-growing companies training custom domain agents on private repos.",
+    name: "Scale",
+    tag: "High-Volume Org",
+    subtitle: "For scaling companies training domain agents on private repos.",
     monthlyPrice: 499,
     annualMonthlyPrice: 399,
-    unit: "/ month",
-    subnote: "10 seats included ($129/extra) · 1.5M base traces/mo",
-    cta: "Unlock Scale Business",
+    unit: "/mo",
+    subnote: "10 seats included ($129/extra) · 1.5M traces/mo",
+    cta: "Unlock Scale",
     featured: false,
     bullets: [
-      "Custom Domain Agent Trainer (Repos, Research & SOPs)",
-      "Org-wide Agent Registry, RBAC & MCP Tool Gateway Vault",
-      "Inline PII/Secret Redaction + Hard Spend Caps",
-      "99.95% Uptime SLA & Dedicated Slack Engineering Channel",
+      "Custom Domain Agent Trainer (Repos & SOPs)",
+      "Agent Registry, RBAC & MCP Tool Vault",
+      "Inline PII Redaction + Hard Spend Caps",
+      "99.95% Uptime SLA & Dedicated Slack Channel",
     ],
   },
   {
     id: "enterprise",
-    name: "Enterprise Sovereign",
-    subtitle: "For regulated enterprises requiring BYOC VPC, ZDR & air-gapped security.",
+    name: "Enterprise",
+    tag: "Sovereign VPC",
+    subtitle: "For regulated organizations requiring BYOC VPC & air-gapped ZDR.",
     monthlyPrice: 2950,
     annualMonthlyPrice: 2360,
-    unit: "/ month",
-    subnote: "50 seats included · 10M traces/mo · annual commit",
+    unit: "/mo",
+    subnote: "50 seats included · 10M traces/mo · Custom commit",
     cta: "Activate Enterprise",
     featured: false,
     bullets: [
-      "Self-Hosted Kubernetes Helm & Hybrid BYOC VPC Deploy",
-      "Air-Gapped Rust Neural Mesh Enclave + Zero Data Retention",
-      "Custom SAML SSO, SCIM, ABAC & SOX-404 Audit Receipts",
-      "Dedicated Solutions Architect & 99.99% Enterprise SLA",
+      "Self-Hosted Kubernetes Helm & Hybrid BYOC",
+      "Air-Gapped Rust Enclave & Zero Data Retention",
+      "SAML SSO, SCIM, ABAC & SOX-404 Receipts",
+      "Dedicated Solutions Architect & 99.99% SLA",
     ],
   },
 ];
 
-const FRONTIER_BASELINES: Record<string, { label: string; traditionalPer1MRunsUsd: number; nexosRoutedPer1MRunsUsd: number }> = {
+const FRONTIER_BASELINES: Record<
+  string,
+  { label: string; shortName: string; traditionalPer1MRunsUsd: number; nexosRoutedPer1MRunsUsd: number }
+> = {
   "claude-opus-5-5": {
-    label: "Claude Opus 5.5 ($4.00 / $20.00)",
+    label: "Claude Opus 5.5 ($4.00 / $20.00 per 1M)",
+    shortName: "Claude Opus 5.5",
     traditionalPer1MRunsUsd: 12600,
     nexosRoutedPer1MRunsUsd: 1378,
   },
   "gemini-4-carbon": {
-    label: "Gemini 4 Carbon ($4.00 / $20.00)",
+    label: "Gemini 4 Carbon ($4.00 / $20.00 per 1M)",
+    shortName: "Gemini 4 Carbon",
     traditionalPer1MRunsUsd: 12600,
     nexosRoutedPer1MRunsUsd: 1378,
   },
   "gemini-4-neon": {
-    label: "Gemini 4 Neon ($3.00 / $15.00)",
+    label: "Gemini 4 Neon ($3.00 / $15.00 per 1M)",
+    shortName: "Gemini 4 Neon",
     traditionalPer1MRunsUsd: 9450,
     nexosRoutedPer1MRunsUsd: 1378,
   },
   "claude-sonnet-5-5": {
-    label: "Claude Sonnet 5.5 ($2.00 / $10.00)",
+    label: "Claude Sonnet 5.5 ($2.00 / $10.00 per 1M)",
+    shortName: "Claude Sonnet 5.5",
     traditionalPer1MRunsUsd: 6300,
     nexosRoutedPer1MRunsUsd: 1378,
   },
   "gemini-4-hydrogen": {
-    label: "Gemini 4 Hydrogen ($1.50 / $7.50)",
+    label: "Gemini 4 Hydrogen ($1.50 / $7.50 per 1M)",
+    shortName: "Gemini 4 Hydrogen",
     traditionalPer1MRunsUsd: 4725,
     nexosRoutedPer1MRunsUsd: 1378,
   },
 };
+
+const MATRIX_ROWS: {
+  feature: string;
+  builder: string | boolean;
+  growth: string | boolean;
+  scale: string | boolean;
+  enterprise: string | boolean;
+}[] = [
+  { feature: "Control Plane Dashboard & Agent Studio", builder: true, growth: true, scale: true, enterprise: "Dedicated HA" },
+  { feature: "Included Base OTel Traces / Month", builder: "50,000", growth: "250,000", scale: "1,500,000", enterprise: "10,000,000+" },
+  { feature: "Decentralized CRDT Swarms (Work-Stealing)", builder: true, growth: "Unlimited", scale: "Unlimited", enterprise: "Air-Gapped Mesh" },
+  { feature: "Queen-Worker Hive-Minds + Quadratic Voting", builder: false, growth: true, scale: true, enterprise: "Custom Quorums" },
+  { feature: "Dynamic LLM Router (Gemini 4 & Claude 5.5)", builder: true, growth: true, scale: "Custom Weights", enterprise: "Private Endpoints" },
+  { feature: "Firecracker MicroVM Sandboxes & Red-Teaming", builder: false, growth: true, scale: true, enterprise: "Custom Images" },
+  { feature: "Custom Domain Agent Trainer (Repos & SOPs)", builder: false, growth: false, scale: true, enterprise: "VPC Federated" },
+  { feature: "Governance, SSO/SCIM, ZDR & Uptime SLA", builder: "Standard Auth", growth: "Team Roles", scale: "RBAC · 99.95%", enterprise: "SAML/ZDR · 99.99%" },
+];
+
+const PRICING_FAQS = [
+  {
+    q: "Why does Nexos require a commercial plan instead of a free compute tier?",
+    a: "Rather than subsidizing unmonetized hobbyist clusters with inflated overage fees, 100% of our Rust Neural Mesh infrastructure, Firecracker MicroVM pools, and Reflex Cache nodes are dedicated to paying production teams. Most teams running Gemini 4 or Claude 5.5 recover their entire Nexos subscription inside the first 10–14 days from token savings alone.",
+  },
+  {
+    q: "How does Dynamic LLM Routing save up to 89.1% without losing accuracy?",
+    a: "Nexos combines Ephemeral Harness v2 prompt compression (-64.4% prompt tokens), zero-token Reflex Cache hits for verified repeats, and a sub-2ms complexity router that dispatches easy triage to Gemini 4 Hydrogen ($1.50/$7.50) and medium coding to Claude Sonnet 5.5 ($2/$10), escalating automatically to Claude Opus 5.5 or Gemini 4 Carbon ($4/$20) whenever epistemic complexity or confidence checks demand flagship depth.",
+  },
+  {
+    q: "What is the difference between Swarms (Builder+) and Hive-Minds (Growth+)?",
+    a: "Swarms are leaderless P2P agent clusters using LWW-Element-Set CRDT gossip and work-stealing for maximum horizontal throughput and crash tolerance. Hive-Minds add a hierarchical Queen planner and Quadratic Voting C(v)=v² consensus across specialist workers for mission-critical engineering, security, and financial decisions.",
+  },
+  {
+    q: "Do we bring our own Gemini 4 and Claude 5.5 API keys?",
+    a: "Yes — Nexos connects cleanly to your existing Google Vertex/AI Studio and Anthropic accounts with zero markup on provider tokens, or routes through our managed multi-provider failover gateway with inline PII redaction and hard spend caps.",
+  },
+  {
+    q: "Can we switch plans or add seats at any time?",
+    a: "Yes. You can upgrade instantaneously inside the Control Plane Billing tab with immediate entitlement provisioning for Hive-Minds, Sandboxes, Custom Domain Training, or Enterprise Sovereign VPC.",
+  },
+];
+
+function fmtUsd(val: number): string {
+  return `$${Math.round(val).toLocaleString("en-US")}`;
+}
 
 export default function PricingPage() {
   const router = useRouter();
   const { user, upgradePlan } = useAuth();
   const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">("annual");
   const [upgradingId, setUpgradingId] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [highlightedPlan, setHighlightedPlan] = useState<Exclude<PlanTier, "free_locked"> | null>(null);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // ROI Calculator State
   const [selectedBaseline, setSelectedBaseline] = useState<string>("claude-opus-5-5");
   const [seats, setSeats] = useState(5);
-  const [monthlyRunsM, setMonthlyRunsM] = useState(1.5); // 1.5M runs/mo
+  const [monthlyRunsM, setMonthlyRunsM] = useState(1.5);
+
+  // Respect ?activate= or ?plan= and ?cycle= query parameters cleanly without static prerender bailout
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const p = (params.get("activate") || params.get("plan")) as Exclude<PlanTier, "free_locked"> | null;
+    const c = params.get("cycle");
+    if (c === "monthly" || c === "annual") setBillingCycle(c);
+    if (p && ["builder", "growth", "scale", "enterprise"].includes(p)) {
+      setHighlightedPlan(p);
+    }
+  }, []);
 
   const base = FRONTIER_BASELINES[selectedBaseline];
   const traditionalLlmBill = Math.round(base.traditionalPer1MRunsUsd * monthlyRunsM);
@@ -146,14 +218,19 @@ export default function PricingPage() {
   const seatUnit = billingCycle === "annual" ? 119 : 149;
   const nexosLicense = seats * seatUnit;
   const nexosTotal = nexosLlmBill + nexosLicense;
-  const netMonthlySavings = Math.max(0, traditionalLlmBill - nexosTotal);
   const grossLlmSavings = Math.max(0, traditionalLlmBill - nexosLlmBill);
+  const netMonthlySavings = Math.max(0, traditionalLlmBill - nexosTotal);
   const paybackDays = grossLlmSavings > 0 ? Math.max(1, Math.round((nexosLicense / grossLlmSavings) * 30)) : 30;
   const netRoiX = nexosLicense > 0 ? (grossLlmSavings / nexosLicense).toFixed(1) : "0";
+  const nexosBarPct = traditionalLlmBill > 0 ? Math.max(8, Math.min(100, Math.round((nexosTotal / traditionalLlmBill) * 100))) : 20;
 
   const handleSelectPlan = async (tierId: Exclude<PlanTier, "free_locked">) => {
+    if (user?.plan === tierId) {
+      router.push("/dashboard");
+      return;
+    }
     if (!user) {
-      router.push(`/signup?plan=${tierId}`);
+      router.push(`/signup?plan=${tierId}&cycle=${billingCycle}`);
       return;
     }
     setUpgradingId(tierId);
@@ -161,271 +238,427 @@ export default function PricingPage() {
     const res = await upgradePlan(tierId, billingCycle, tierId === "growth" ? Math.max(3, seats) : undefined);
     setUpgradingId(null);
     if (res.ok) {
-      setStatusMsg(`Activated ${tierId.toUpperCase()} (${billingCycle}) — redirecting to Control Plane...`);
+      setStatusMsg({
+        type: "ok",
+        text: `Activated ${tierId.toUpperCase()} (${billingCycle}) — opening Control Plane...`,
+      });
       router.push("/dashboard");
     } else {
-      setStatusMsg(res.error || "Unable to upgrade plan.");
+      setStatusMsg({ type: "err", text: res.error || "Unable to update plan." });
     }
   };
 
   return (
     <div className="bg-[#f2faff]">
-      {/* LIGHT PRICING HERO (starts at top=0 with pt-[164px] so light navbar detects cleanly at y=0) */}
-      <section data-light-bg="true" className="bg-[#f2faff] text-[#030710] pt-[164px] pb-24">
-        <div className="max-w-[1360px] mx-auto px-6">
+      {/* ====================================================================
+          SECTION 1: LIGHT PRICING HERO + ALIGNED 4-COLUMN COMMERCIAL TIERS
+         ==================================================================== */}
+      <section data-light-bg="true" className="bg-[#f2faff] text-[#030710] pt-[148px] sm:pt-[164px] pb-24">
+        <div className="max-w-[1380px] mx-auto px-5 sm:px-6">
           <div className="text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#e5f4ff] border border-[#b2deff] font-mono text-[13px] text-[#006ddd] font-semibold">
-              <Lock className="w-3.5 h-3.5" /> Commercial Paywall · Zero Free Compute · Immediate Positive ROI
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#b2deff] shadow-sm font-mono text-[12.5px] text-[#006ddd] font-semibold">
+              <Lock className="w-3.5 h-3.5" /> Dedicated Commercial Infrastructure · Pays Back in Under 14 Days
             </div>
-            <h1 className="mt-4 font-display text-[42px] sm:text-[60px] font-light tracking-tight leading-[1.05] text-[#030710]">
-              High-velocity pricing that pays for itself in days
+            <h1 className="mt-5 font-display text-[40px] sm:text-[58px] font-light tracking-[-0.025em] leading-[1.06] text-[#030710]">
+              Pricing engineered for immediate positive ROI
             </h1>
-            <p className="mt-4 text-[18px] text-[#030710]/75 leading-relaxed">
-              Every Nexos runtime — Swarms, Hive-Minds, Dynamic LLM Routing, Neural Mesh Reflex Caching, Sandboxes, and the Control Plane — requires an active commercial plan. Teams cut Gemini 4 &amp; Claude 5.5 bills by up to 89.1%, recovering 100% of subscription cost in under two weeks.
+            <p className="mt-4 text-[17.5px] sm:text-[18.5px] text-[#030710]/72 leading-relaxed">
+              Every plan unlocks dedicated Rust Neural Mesh compute, Dynamic LLM Routing across Gemini 4 &amp; Claude 5.5, and the Nexos Control Plane — cutting external model bills up to 89.1%.
             </p>
 
             {/* Annual vs Monthly Toggle */}
-            <div className="mt-8 inline-flex items-center rounded-xl bg-white border border-[#b2deff] p-1.5 shadow-sm">
+            <div className="mt-8 inline-flex items-center rounded-xl bg-white border border-[#cbd9e6] p-1.5 shadow-sm">
               <button
                 type="button"
                 onClick={() => setBillingCycle("annual")}
-                className={`px-5 py-2.5 rounded-lg font-mono text-[13.5px] transition-all flex items-center gap-2 ${
+                className={`px-3.5 sm:px-5 py-2.5 rounded-lg font-mono text-[12.5px] sm:text-[13.5px] whitespace-nowrap transition-all flex items-center gap-2 ${
                   billingCycle === "annual"
-                    ? "bg-[#030710] text-white font-semibold"
+                    ? "bg-[#030710] text-white font-semibold shadow-sm"
                     : "text-[#030710]/70 hover:text-[#030710]"
                 }`}
               >
-                Annual Prepay
-                <span className="px-2 py-0.5 rounded bg-[#027a48] text-white text-[11px]">SAVE 20%</span>
+                <span>Annual</span>
+                <span className="px-2 py-0.5 rounded bg-[#027a48] text-white text-[11px] font-semibold">
+                  -20%
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => setBillingCycle("monthly")}
-                className={`px-5 py-2.5 rounded-lg font-mono text-[13.5px] transition-all ${
+                className={`px-3.5 sm:px-5 py-2.5 rounded-lg font-mono text-[12.5px] sm:text-[13.5px] whitespace-nowrap transition-all ${
                   billingCycle === "monthly"
-                    ? "bg-[#030710] text-white font-semibold"
+                    ? "bg-[#030710] text-white font-semibold shadow-sm"
                     : "text-[#030710]/70 hover:text-[#030710]"
                 }`}
               >
-                Monthly Flexible
+                Monthly
               </button>
             </div>
           </div>
 
-          {statusMsg && (
-            <div className="mt-6 max-w-2xl mx-auto rounded-xl bg-[#030710] text-[#a6f4c5] border border-[#006ddd] px-5 py-3 text-center font-mono text-[13.5px]">
-              {statusMsg}
+          {/* Pending Plan Activation Banner (when returning from /signup?plan=...) */}
+          {highlightedPlan && user && user.plan !== highlightedPlan && (
+            <div className="mt-8 max-w-3xl mx-auto rounded-2xl bg-[#030710] text-white border-2 border-[#006ddd] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+              <div className="flex items-center gap-3">
+                <Sparkles className="w-5 h-5 text-[#7fc8ff] shrink-0" />
+                <div>
+                  <div className="font-display text-[17px] font-semibold">
+                    Workspace ready — activate your selected{" "}
+                    <span className="text-[#7fc8ff] uppercase">{highlightedPlan}</span> plan
+                  </div>
+                  <div className="font-mono text-[12.5px] text-[#cce9ff]/75">
+                    Signed in as {user.email} · Instant Control Plane provisioning
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={upgradingId === highlightedPlan}
+                onClick={() => handleSelectPlan(highlightedPlan)}
+                className="btn-primary-dark !py-2.5"
+              >
+                {upgradingId === highlightedPlan ? "Activating..." : `Activate ${highlightedPlan.toUpperCase()} Now`}
+              </button>
             </div>
           )}
 
-          {/* 4-COLUMN PROFIT-MAXIMIZING COMMERCIAL TIERS */}
+          {statusMsg && (
+            <div
+              className={`mt-6 max-w-2xl mx-auto rounded-xl border px-5 py-3 text-center font-mono text-[13.5px] ${
+                statusMsg.type === "ok"
+                  ? "bg-[#030710] text-[#a6f4c5] border-[#027a48]"
+                  : "bg-[#fef3f2] text-[#b42318] border-[#fecdca]"
+              }`}
+            >
+              {statusMsg.text}
+            </div>
+          )}
+
+          {/* 4-COLUMN PRECISION-ALIGNED COMMERCIAL TIERS */}
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
             {PAID_TIERS.map((tier) => {
               const displayPrice = billingCycle === "annual" ? tier.annualMonthlyPrice : tier.monthlyPrice;
               const isCurrent = user?.plan === tier.id;
+              const isHighlighted = highlightedPlan === tier.id;
+              const darkCard = tier.featured;
+
               return (
                 <div
                   key={tier.id}
-                  className={`rounded-2xl bg-white flex flex-col justify-between overflow-hidden transition-shadow ${
-                    tier.featured
-                      ? "border-2 border-[#006ddd] shadow-[0_22px_55px_rgba(0,109,221,0.16)]"
-                      : "border border-[#dae1e6] shadow-sm"
+                  className={`relative rounded-2xl p-7 flex flex-col justify-between transition-all duration-200 ${
+                    darkCard
+                      ? "bg-[#030710] text-white border-2 border-[#006ddd] shadow-[0_24px_60px_rgba(0,109,221,0.22)]"
+                      : isHighlighted
+                      ? "bg-white text-[#030710] border-2 border-[#006ddd] shadow-[0_18px_42px_rgba(0,109,221,0.14)]"
+                      : "bg-white text-[#030710] border border-[#d0dde8] shadow-[0_6px_22px_rgba(3,7,16,0.04)] hover:border-[#7fc8ff]"
                   }`}
                 >
                   <div>
-                    {tier.featured && tier.badge ? (
-                      <div className="bg-[#006ddd] text-white text-center font-mono text-[12px] py-2 px-3 font-semibold">
-                        {tier.badge}
-                      </div>
-                    ) : (
-                      <div className="h-2 bg-transparent" />
-                    )}
-                    <div className="p-7">
-                      <h2 className="font-display text-[26px] font-semibold text-[#030710]">{tier.name}</h2>
-                      <p className="mt-1.5 text-[14px] text-[#030710]/70 min-h-[44px] leading-snug">{tier.subtitle}</p>
-
-                      <div className="mt-6 flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-display text-[44px] font-light text-[#030710] leading-none">
-                          ${displayPrice.toLocaleString()}
-                        </span>
-                        {billingCycle === "annual" && (
-                          <span className="font-mono text-[14px] line-through text-[#030710]/40">
-                            ${tier.monthlyPrice.toLocaleString()}
-                          </span>
-                        )}
-                        <span className="font-mono text-[13.5px] text-[#030710]/75">{tier.unit}</span>
-                      </div>
-                      <div className="mt-2 font-mono text-[12px] text-[#006ddd] min-h-[34px]">{tier.subnote}</div>
-
-                      <button
-                        type="button"
-                        disabled={upgradingId === tier.id || isCurrent}
-                        onClick={() => handleSelectPlan(tier.id)}
-                        className={`mt-5 w-full !py-3 font-mono text-[14px] rounded-md transition-all flex items-center justify-center gap-2 ${
-                          isCurrent
-                            ? "bg-[#027a48] text-white cursor-default"
-                            : tier.featured
-                            ? "bg-[#006ddd] hover:bg-[#0058b8] text-white font-semibold shadow-md"
-                            : "btn-primary-light"
+                    {/* Uniform Height Top Badge Row — Keeps ALL 4 cards perfectly aligned horizontally! */}
+                    <div className="h-7 flex items-center justify-between gap-2 mb-4">
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                          darkCard
+                            ? "bg-[#006ddd] text-white"
+                            : "bg-[#e5f4ff] text-[#006ddd] border border-[#b2deff]"
                         }`}
                       >
-                        {isCurrent
-                          ? "Active Plan · Open Dashboard"
-                          : upgradingId === tier.id
-                          ? "Activating..."
-                          : tier.cta}
-                      </button>
-
-                      <ul className="mt-6 space-y-3">
-                        {tier.bullets.map((b) => (
-                          <li key={b} className="flex items-start gap-2.5 text-[14.5px] text-[#030710]/85 leading-snug">
-                            <Check className="w-4 h-4 text-[#006ddd] shrink-0 mt-0.5" />
-                            <span>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
+                        {darkCard && <Sparkles className="w-3 h-3" />}
+                        {tier.tag}
+                      </span>
+                      {isCurrent && (
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[#027a48] text-white">
+                          <CheckCircle2 className="w-3 h-3" /> Active
+                        </span>
+                      )}
                     </div>
+
+                    {/* Single-Line Tier Title */}
+                    <h2
+                      className={`font-display text-[26px] font-semibold tracking-tight leading-tight ${
+                        darkCard ? "text-white" : "text-[#030710]"
+                      }`}
+                    >
+                      {tier.name}
+                    </h2>
+
+                    {/* Uniform 2-Line Subtitle Slot */}
+                    <p
+                      className={`mt-2 text-[14.5px] leading-snug min-h-[44px] ${
+                        darkCard ? "text-[#cce9ff]/80" : "text-[#030710]/70"
+                      }`}
+                    >
+                      {tier.subtitle}
+                    </p>
+
+                    {/* Crisp Non-Wrapping Tabular Price Lockup */}
+                    <div className="mt-6 pt-5 border-t border-current/10">
+                      <div className="flex items-baseline gap-2 whitespace-nowrap tabular-nums">
+                        <span
+                          className={`font-display text-[38px] xl:text-[40px] font-semibold tracking-tight leading-none ${
+                            darkCard ? "text-white" : "text-[#030710]"
+                          }`}
+                        >
+                          {fmtUsd(displayPrice)}
+                        </span>
+                        <span
+                          className={`font-mono text-[13.5px] ${
+                            darkCard ? "text-[#7fc8ff]" : "text-[#030710]/70"
+                          }`}
+                        >
+                          {tier.unit}
+                        </span>
+                        {billingCycle === "annual" && (
+                          <span
+                            className={`font-mono text-[13px] line-through ml-auto ${
+                              darkCard ? "text-[#cce9ff]/40" : "text-[#030710]/40"
+                            }`}
+                          >
+                            {fmtUsd(tier.monthlyPrice)}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className={`mt-2.5 font-mono text-[12px] leading-snug min-h-[34px] ${
+                          darkCard ? "text-[#99d3ff]" : "text-[#006ddd]"
+                        }`}
+                      >
+                        {tier.subnote}
+                      </div>
+                    </div>
+
+                    {/* Uniform Baseline CTA Button (ALWAYS clickable, even for Active Plan!) */}
+                    <button
+                      type="button"
+                      disabled={upgradingId === tier.id}
+                      onClick={() => handleSelectPlan(tier.id)}
+                      className={`mt-5 w-full py-3 px-4 rounded-lg font-mono text-[13.5px] font-semibold transition-all flex items-center justify-center gap-2 ${
+                        isCurrent
+                          ? "bg-[#027a48] hover:bg-[#05603a] text-white shadow-sm"
+                          : darkCard
+                          ? "bg-[#7fc8ff] hover:bg-white text-[#030710] shadow-[0_0_24px_rgba(127,200,255,0.3)]"
+                          : "bg-[#030710] hover:bg-[#161f34] text-[#e5f4ff]"
+                      }`}
+                    >
+                      {isCurrent ? (
+                        <>
+                          <span>Open Active Dashboard</span>
+                          <ArrowUpRight className="w-4 h-4" />
+                        </>
+                      ) : upgradingId === tier.id ? (
+                        <span>Activating...</span>
+                      ) : (
+                        <>
+                          <span>{tier.cta}</span>
+                          <ArrowUpRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+
+                    {/* Feature Checklist */}
+                    <ul className="mt-6 space-y-3">
+                      {tier.bullets.map((b) => (
+                        <li
+                          key={b}
+                          className={`flex items-start gap-2.5 text-[14.5px] leading-snug ${
+                            darkCard ? "text-[#e5f4ff]/90" : "text-[#030710]/85"
+                          }`}
+                        >
+                          <Check
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              darkCard ? "text-[#7fc8ff]" : "text-[#006ddd]"
+                            }`}
+                          />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Why No Free Tier / Instant ROI Banner */}
-          <div className="mt-10 rounded-2xl bg-white border border-[#b2deff] p-7 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          {/* Commercial Value Strip */}
+          <div className="mt-10 rounded-2xl bg-white border border-[#b2deff] p-7 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-sm">
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 font-mono text-[12.5px] text-[#006ddd] font-semibold">
-                <TrendingUp className="w-4 h-4" /> Value-Based Commercial Guarantee
+              <div className="inline-flex items-center gap-2 font-mono text-[12.5px] text-[#006ddd] font-semibold uppercase tracking-wider">
+                <TrendingUp className="w-4 h-4" /> Immediate Net-Positive Economics
               </div>
-              <div className="font-display text-[24px] font-normal text-[#030710]">
-                Dedicated Rust Mesh compute &amp; instant Frontier API payback
+              <div className="font-display text-[24px] font-medium text-[#030710]">
+                Dedicated Rust Neural Mesh compute &amp; zero markup on frontier tokens
               </div>
-              <p className="text-[15.5px] text-[#030710]/75 max-w-3xl">
-                Unlike legacy platforms that subsidize free hobbyists by inflating overage fees, Nexos puts 100% of our infrastructure behind paying engineering teams — delivering sub-millisecond Reflex Cache hits, Swarms, Hive-Minds, and verified savings up to <strong>89.1%</strong> on Gemini 4 &amp; Claude 5.5.
+              <p className="text-[15.5px] text-[#030710]/75 max-w-3xl leading-relaxed">
+                Bring your own Gemini 4 and Claude 5.5 API keys. Nexos compresses prompts by 64.4%, resolves verified repeat runs at $0 via Reflex Cache, and dynamically routes every turn — recovering 100% of license spend in under 2 weeks.
               </p>
             </div>
             <Link href={user ? "/dashboard" : "/login"} className="btn-primary-light shrink-0">
-              {user ? "Go to Dashboard" : "Sign In to Workspace"} <ArrowUpRight className="w-4 h-4" />
+              {user ? "Open Control Plane" : "Sign In to Workspace"} <ArrowUpRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
       </section>
 
-      {/* INTERACTIVE FRONTIER MODEL ROI & PAYBACK CALCULATOR (#030710) */}
-      <section id="calculator" className="bg-[#030710] text-[#e5f4ff] py-24 border-y border-[#2f4b68]/50">
-        <div className="max-w-[1260px] mx-auto px-6">
+      {/* ====================================================================
+          SECTION 2: INTERACTIVE FRONTIER ROI & PAYBACK CALCULATOR (#030710)
+         ==================================================================== */}
+      <section
+        id="calculator"
+        className="scroll-mt-32 bg-[#030710] text-[#e5f4ff] py-24 border-y border-[#2f4b68]/50"
+      >
+        <div className="max-w-[1280px] mx-auto px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
             <div>
               <div className="inline-flex items-center gap-2 font-mono text-[13px] uppercase tracking-widest text-[#7fc8ff]">
                 <Calculator className="w-4 h-4" /> Frontier Model ROI &amp; Payback Calculator
               </div>
-              <h2 className="mt-2 font-display text-[38px] sm:text-[50px] font-light text-white leading-tight">
-                Calculate your exact net profit after Nexos license cost
+              <h2 className="mt-2 font-display text-[36px] sm:text-[48px] font-light text-white leading-tight">
+                Estimate your net savings after Nexos license cost
               </h2>
             </div>
-            <span className="font-mono text-[13px] px-4 py-2 rounded-lg bg-[#0d1322] border border-[#7fc8ff]/50 text-[#a6f4c5]">
-              Payback Period: ~{paybackDays} days ({netRoiX}x ROI)
-            </span>
+            <div className="inline-flex items-center gap-2.5 font-mono text-[13.5px] px-4 py-2.5 rounded-xl bg-[#0d1322] border border-[#7fc8ff]/50 text-[#a6f4c5] whitespace-nowrap">
+              <Zap className="w-4 h-4 text-[#7fc8ff]" />
+              <span>
+                Payback: <strong>~{paybackDays} {paybackDays === 1 ? "day" : "days"}</strong> · <strong>{netRoiX}x ROI</strong>
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-6 rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-8 space-y-6">
-              <div>
-                <label className="block font-mono text-[13.5px] text-[#7fc8ff] mb-2">
-                  Current Unrouted Frontier Baseline Model
-                </label>
-                <select
-                  value={selectedBaseline}
-                  onChange={(e) => setSelectedBaseline(e.target.value)}
-                  className="w-full rounded-xl bg-[#070b14] border border-[#2f4b68] px-4 py-3 text-white font-mono text-[14px] focus:outline-none focus:border-[#7fc8ff]"
-                >
-                  {Object.entries(FRONTIER_BASELINES).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex justify-between font-mono text-[14px] mb-2">
-                  <span className="text-[#cce9ff]">Growth Team Engineering Seats</span>
-                  <span className="text-[#7fc8ff] font-semibold">{seats} seats (${nexosLicense.toLocaleString()}/mo)</span>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            {/* Left Sliders */}
+            <div className="lg:col-span-6 rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-7 sm:p-8 flex flex-col justify-between space-y-6">
+              <div className="space-y-6">
+                <div>
+                  <label className="block font-mono text-[13px] text-[#7fc8ff] mb-2">
+                    Current Unrouted Frontier Baseline Model
+                  </label>
+                  <select
+                    value={selectedBaseline}
+                    onChange={(e) => setSelectedBaseline(e.target.value)}
+                    className="w-full rounded-xl bg-[#070b14] border border-[#2f4b68] px-4 py-3 text-white font-mono text-[14px] focus:outline-none focus:border-[#7fc8ff]"
+                  >
+                    {Object.entries(FRONTIER_BASELINES).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <input
-                  type="range"
-                  min={3}
-                  max={50}
-                  value={seats}
-                  onChange={(e) => setSeats(Number(e.target.value))}
-                  className="w-full accent-[#006ddd]"
-                />
-              </div>
 
-              <div>
-                <div className="flex justify-between font-mono text-[14px] mb-2">
-                  <span className="text-[#cce9ff]">Monthly Production Agent Runs</span>
-                  <span className="text-[#7fc8ff] font-semibold">{monthlyRunsM.toFixed(1)}M runs/mo</span>
+                <div>
+                  <div className="flex justify-between font-mono text-[14px] mb-2 tabular-nums">
+                    <span className="text-[#cce9ff]">Growth Team Engineering Seats</span>
+                    <span className="text-[#7fc8ff] font-semibold">
+                      {seats} seats ({fmtUsd(nexosLicense)}/mo)
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={3}
+                    max={50}
+                    value={seats}
+                    onChange={(e) => setSeats(Number(e.target.value))}
+                    className="w-full accent-[#006ddd]"
+                  />
                 </div>
-                <input
-                  type="range"
-                  min={0.5}
-                  max={10}
-                  step={0.5}
-                  value={monthlyRunsM}
-                  onChange={(e) => setMonthlyRunsM(Number(e.target.value))}
-                  className="w-full accent-[#006ddd]"
-                />
+
+                <div>
+                  <div className="flex justify-between font-mono text-[14px] mb-2 tabular-nums">
+                    <span className="text-[#cce9ff]">Monthly Production Agent Runs</span>
+                    <span className="text-[#7fc8ff] font-semibold">{monthlyRunsM.toFixed(1)}M runs/mo</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={10}
+                    step={0.5}
+                    value={monthlyRunsM}
+                    onChange={(e) => setMonthlyRunsM(Number(e.target.value))}
+                    className="w-full accent-[#006ddd]"
+                  />
+                </div>
               </div>
 
-              <div className="pt-4 border-t border-[#2f4b68]/60 font-mono text-[13px] text-[#cce9ff]/75 space-y-1.5">
-                <div>• Compresses prompt tokens -64.4% via Ephemeral Harness v2</div>
-                <div>• Resolves ~34% repeat runs at $0 via Neural Mesh Reflex Cache</div>
-                <div>• Routes easy/medium turns to Hydrogen ($1.50) &amp; Sonnet 5.5 ($2.00)</div>
+              <div className="pt-5 border-t border-[#2f4b68]/60 font-mono text-[13px] text-[#cce9ff]/75 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-[#7fc8ff] shrink-0" />
+                  <span>Ephemeral Harness v2 compresses input tokens by -64.4%</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-[#7fc8ff] shrink-0" />
+                  <span>Reflex Cache resolves ~34% repeat runs at $0 provider cost</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-[#7fc8ff] shrink-0" />
+                  <span>Dynamic Router shifts routine turns to Hydrogen &amp; Sonnet 5.5</span>
+                </div>
               </div>
             </div>
 
-            <div className="lg:col-span-6 rounded-2xl bg-[#0d1322] border border-[#7fc8ff]/50 p-8 flex flex-col justify-between space-y-6">
+            {/* Right Visual Cost Comparison Output */}
+            <div className="lg:col-span-6 rounded-2xl bg-[#0d1322] border border-[#7fc8ff]/50 p-7 sm:p-8 flex flex-col justify-between space-y-6">
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 rounded-xl bg-[#090f1d] border border-[#2f4b68]">
-                  <div>
-                    <div className="font-mono text-[12.5px] text-[#d5c3f7]">Traditional Stateless {base.label.split(" (")[0]}</div>
-                    <div className="text-[14px] text-[#cce9ff]/70">Uncompressed tokens + static single-model calls</div>
+                {/* Visual Bar 1: Traditional */}
+                <div className="p-4 rounded-xl bg-[#090f1d] border border-[#2f4b68] space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-mono text-[12.5px] text-[#d5c3f7]">
+                        Traditional Stateless {base.shortName}
+                      </div>
+                      <div className="text-[13.5px] text-[#cce9ff]/70">
+                        Uncompressed prompts + single-tier API spend
+                      </div>
+                    </div>
+                    <div className="font-display text-[28px] sm:text-[32px] font-light text-white tabular-nums whitespace-nowrap">
+                      {fmtUsd(traditionalLlmBill)}
+                      <span className="text-[14px] opacity-60">/mo</span>
+                    </div>
                   </div>
-                  <div className="font-display text-[30px] font-light text-white">
-                    ${traditionalLlmBill.toLocaleString()}<span className="text-[14px] opacity-60">/mo</span>
+                  <div className="h-2.5 w-full rounded-full bg-[#161f34] overflow-hidden">
+                    <div className="h-full w-full rounded-full bg-[#7e65ae]" />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-5 rounded-xl bg-[#161f34] border-2 border-[#7fc8ff]">
-                  <div>
-                    <div className="font-mono text-[12.5px] text-[#7fc8ff] font-semibold">
-                      Nexos Growth License (${nexosLicense.toLocaleString()}) + Routed LLM (${nexosLlmBill.toLocaleString()})
+                {/* Visual Bar 2: Nexos All-In */}
+                <div className="p-5 rounded-xl bg-[#161f34] border-2 border-[#7fc8ff] space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-mono text-[12.5px] text-[#7fc8ff] font-semibold">
+                        Nexos Growth ({fmtUsd(nexosLicense)}) + Routed LLM ({fmtUsd(nexosLlmBill)})
+                      </div>
+                      <div className="text-[13.5px] text-[#e5f4ff]/85">
+                        All-in software license + compressed frontier API spend
+                      </div>
                     </div>
-                    <div className="text-[14px] text-[#e5f4ff]/85">All-in software + frontier API spend</div>
+                    <div className="font-display text-[30px] sm:text-[34px] font-semibold text-[#7fc8ff] tabular-nums whitespace-nowrap">
+                      {fmtUsd(nexosTotal)}
+                      <span className="text-[14px] font-normal opacity-75">/mo</span>
+                    </div>
                   </div>
-                  <div className="font-display text-[34px] font-semibold text-[#7fc8ff]">
-                    ${nexosTotal.toLocaleString()}<span className="text-[14px] opacity-75">/mo</span>
+                  <div className="h-2.5 w-full rounded-full bg-[#070b14] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#006ddd] to-[#7fc8ff] transition-all duration-300"
+                      style={{ width: `${nexosBarPct}%` }}
+                    />
                   </div>
                 </div>
               </div>
 
               <div className="pt-6 border-t border-[#2f4b68] flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="font-mono text-[12.5px] text-[#a6f4c5] uppercase">Net Monthly Savings After License</div>
-                  <div className="font-display text-[36px] font-semibold text-[#a6f4c5]">
-                    +${netMonthlySavings.toLocaleString()}/mo
+                  <div className="font-mono text-[12px] text-[#a6f4c5] uppercase tracking-wider">
+                    Net Monthly Savings After License
                   </div>
-                  <div className="font-mono text-[13px] text-[#cce9ff]/75">
-                    ${(netMonthlySavings * 12).toLocaleString()} net profit saved per year
+                  <div className="font-display text-[34px] sm:text-[38px] font-semibold text-[#a6f4c5] tabular-nums leading-tight">
+                    +{fmtUsd(netMonthlySavings)}/mo
+                  </div>
+                  <div className="font-mono text-[13px] text-[#cce9ff]/75 tabular-nums">
+                    {fmtUsd(netMonthlySavings * 12)} net budget returned annually
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleSelectPlan("growth")}
-                  className="btn-primary-dark"
-                >
-                  <Sparkles className="w-4 h-4" /> Unlock Growth Plan
+                <button type="button" onClick={() => handleSelectPlan("growth")} className="btn-primary-dark">
+                  <Sparkles className="w-4 h-4" />
+                  {user?.plan === "growth" ? "Open Dashboard" : "Unlock Growth Plan"}
                 </button>
               </div>
             </div>
@@ -433,49 +666,106 @@ export default function PricingPage() {
         </div>
       </section>
 
-      {/* COMPLETE PAYWALLED ENTITLEMENT MATRIX (#f2faff) */}
+      {/* ====================================================================
+          SECTION 3: COMPLETE ENTITLEMENT MATRIX & PRICING FAQ (#f2faff)
+         ==================================================================== */}
       <section data-light-bg="true" className="bg-[#f2faff] text-[#030710] py-20">
-        <div className="max-w-[1320px] mx-auto px-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-            <h2 className="font-display text-[36px] font-light text-[#030710]">
-              Commercial Plan &amp; Paywall Entitlement Matrix
-            </h2>
-            <span className="inline-flex items-center gap-2 font-mono text-[13px] text-[#006ddd] font-semibold">
-              <ShieldCheck className="w-4 h-4" /> Server-side enforced via HTTP 401/402 API guards
-            </span>
-          </div>
-          <div className="overflow-x-auto rounded-2xl bg-white border border-[#dae1e6] shadow-sm">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#f2faff] border-b border-[#dae1e6] font-mono text-[13px] text-[#030710]">
-                  <th className="p-4">Product / Entitlement</th>
-                  <th className="p-4">Builder ($79)</th>
-                  <th className="p-4 text-[#006ddd]">Growth ($149/seat)</th>
-                  <th className="p-4">Scale ($499)</th>
-                  <th className="p-4">Enterprise ($2,950)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#dae1e6] text-[14.5px]">
-                {[
-                  ["Control Plane Dashboard", "Included", "Included", "Included", "Dedicated HA"],
-                  ["Base OTel Traces / Mo", "50,000", "250,000", "1,500,000", "10,000,000+"],
-                  ["Decentralized CRDT Swarms", "Included", "Unlimited", "Unlimited", "Air-Gapped Mesh"],
-                  ["Hive-Minds + Quadratic Voting", "Locked (402)", "Included", "Included", "Custom Quorums"],
-                  ["Dynamic LLM Router (Gemini 4 / Claude 5.5)", "Included", "Included", "Custom Weights", "Private Endpoints"],
-                  ["Firecracker Sandboxes & Engine Red-Team", "Locked", "Included", "Included", "Custom MicroVM"],
-                  ["Custom Domain Agent Trainer", "Locked", "Locked", "Included", "VPC Federated"],
-                  ["RBAC, ABAC, SAML SSO, ZDR & SLA", "Standard Auth", "Team Roles", "RBAC + 99.95%", "SAML/SCIM + 99.99%"],
-                ].map((row) => (
-                  <tr key={row[0]} className="hover:bg-[#f2faff]/60">
-                    <td className="p-4 font-medium text-[#030710]">{row[0]}</td>
-                    <td className="p-4 text-[#030710]/75">{row[1]}</td>
-                    <td className="p-4 font-semibold text-[#006ddd]">{row[2]}</td>
-                    <td className="p-4 text-[#030710]/85">{row[3]}</td>
-                    <td className="p-4 text-[#030710]/90 font-medium">{row[4]}</td>
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-6 space-y-16">
+          {/* Entitlement Matrix */}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+              <div>
+                <div className="font-mono text-[13px] uppercase tracking-widest text-[#006ddd] font-semibold">
+                  Full Capability Breakdown
+                </div>
+                <h2 className="mt-1 font-display text-[34px] sm:text-[42px] font-light text-[#030710]">
+                  Compare commercial plan entitlements
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-2 font-mono text-[13px] text-[#006ddd] font-semibold bg-white border border-[#b2deff] px-3.5 py-2 rounded-lg">
+                <ShieldCheck className="w-4 h-4" /> Role-Based Workspace Controls
+              </span>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl bg-white border border-[#d0dde8] shadow-sm">
+              <table className="w-full text-left border-collapse min-w-[720px]">
+                <thead>
+                  <tr className="bg-[#f8fbff] border-b border-[#dae1e6] font-mono text-[13px] text-[#030710]">
+                    <th className="p-4 sm:p-5">Capability / Resource</th>
+                    <th className="p-4 sm:p-5">Builder ({fmtUsd(billingCycle === "annual" ? 63 : 79)})</th>
+                    <th className="p-4 sm:p-5 bg-[#e5f4ff]/70 text-[#006ddd] font-semibold">
+                      Growth ({fmtUsd(billingCycle === "annual" ? 119 : 149)}/seat)
+                    </th>
+                    <th className="p-4 sm:p-5">Scale ({fmtUsd(billingCycle === "annual" ? 399 : 499)})</th>
+                    <th className="p-4 sm:p-5">Enterprise ({fmtUsd(billingCycle === "annual" ? 2360 : 2950)})</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#e6eef5] text-[14.5px]">
+                  {MATRIX_ROWS.map((row) => (
+                    <tr key={row.feature} className="hover:bg-[#f2faff]/50 transition-colors">
+                      <td className="p-4 sm:p-5 font-medium text-[#030710]">{row.feature}</td>
+                      {(["builder", "growth", "scale", "enterprise"] as const).map((col) => {
+                        const val = row[col];
+                        const isGrowth = col === "growth";
+                        return (
+                          <td
+                            key={col}
+                            className={`p-4 sm:p-5 ${
+                              isGrowth ? "bg-[#f2faff]/70 font-semibold text-[#006ddd]" : "text-[#030710]/80"
+                            }`}
+                          >
+                            {val === true ? (
+                              <span className="inline-flex items-center gap-1.5 text-[#027a48] font-medium">
+                                <Check className="w-4 h-4" /> Included
+                              </span>
+                            ) : val === false ? (
+                              <span className="inline-flex items-center text-[#94a3b8]" aria-label="Not included">
+                                <Minus className="w-4 h-4" />
+                              </span>
+                            ) : (
+                              <span>{val}</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Pricing FAQs */}
+          <div className="max-w-4xl space-y-4">
+            <div className="font-mono text-[13px] uppercase tracking-widest text-[#006ddd] font-semibold">
+              Billing &amp; Architecture Questions
+            </div>
+            <h2 className="font-display text-[32px] sm:text-[40px] font-light text-[#030710]">
+              Frequently asked questions
+            </h2>
+            <div className="space-y-3 pt-2">
+              {PRICING_FAQS.map((f, idx) => (
+                <div key={f.q} className="rounded-xl bg-white border border-[#cbd9e6] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                    className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left font-display text-[18px] sm:text-[19px] font-medium text-[#030710]"
+                  >
+                    <span>{f.q}</span>
+                    <ChevronDown
+                      className={`w-5 h-5 text-[#006ddd] shrink-0 transition-transform duration-200 ${
+                        openFaq === idx ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {openFaq === idx && (
+                    <div className="px-6 pb-5 pt-1 text-[15.5px] text-[#030710]/75 leading-relaxed border-t border-[#f2faff]">
+                      {f.a}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

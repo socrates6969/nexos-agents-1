@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -100,360 +100,600 @@ const RESOURCES = [
   { name: "Customer Stories", href: "/customers", desc: "Production metrics from enterprise teams scaling agents" },
 ];
 
+// Silky synchronized curve so nav glass, text, SVG logo, pills, and CTAs cross-dissolve seamlessly with 0 muddy-grey stops
+const SMOOTH_EASE = "duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]";
+
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
-  const [isLightNav, setIsLightNav] = useState(false);
+
+  const startsLight = pathname === "/pricing" || pathname === "/customers";
+  const [isLightMode, setIsLightMode] = useState<boolean>(startsLight);
   const [openMenu, setOpenMenu] = useState<"products" | "resources" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const navRef = useRef<HTMLElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lightRef = useRef<boolean>(startsLight);
+
+  const cancelCloseTimer = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleCloseMenu = useCallback(() => {
+    cancelCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setOpenMenu(null);
+    }, 150);
+  }, [cancelCloseTimer]);
+
+  const openDropdown = useCallback(
+    (menu: "products" | "resources") => {
+      cancelCloseTimer();
+      setOpenMenu(menu);
+    },
+    [cancelCloseTimer]
+  );
+
+  // Seamless rAF background detection centered on the floating navbar with subtle hysteresis to eliminate boundary flicker
   useEffect(() => {
     setOpenMenu(null);
     setMobileOpen(false);
+    cancelCloseTimer();
 
-    if (pathname === "/pricing" || pathname === "/customers") {
-      setIsLightNav(true);
-    } else {
-      setIsLightNav(false);
-    }
+    const initialLight = pathname === "/pricing" || pathname === "/customers";
+    lightRef.current = initialLight;
+    setIsLightMode(initialLight);
 
-    const handleScroll = () => {
+    const evaluateSurface = () => {
+      rafRef.current = null;
       const lightSections = document.querySelectorAll<HTMLElement>('[data-light-bg="true"]');
-      const navMidY = 85;
-      let overLight = false;
+      if (lightSections.length === 0) {
+        if (lightRef.current) {
+          lightRef.current = false;
+          setIsLightMode(false);
+        }
+        return;
+      }
+
+      const navRect = navRef.current?.getBoundingClientRect();
+      const navTop = navRect ? navRect.top : 44;
+      const navBottom = navRect ? navRect.bottom : 110;
+      const navHeight = Math.max(1, navBottom - navTop);
+
+      let overlap = 0;
       lightSections.forEach((sec) => {
         const rect = sec.getBoundingClientRect();
-        if (rect.top <= navMidY && rect.bottom >= navMidY) {
-          overLight = true;
+        const segTop = Math.max(navTop, rect.top);
+        const segBottom = Math.min(navBottom, rect.bottom);
+        if (segBottom > segTop) {
+          overlap += segBottom - segTop;
         }
       });
-      setIsLightNav(overLight);
+
+      const ratio = overlap / navHeight;
+      // Gentle hysteresis (enter light at >= 52% coverage, leave light at <= 42% coverage) prevents boundary jitter
+      const nextLight = lightRef.current ? ratio > 0.42 : ratio >= 0.52;
+      if (nextLight !== lightRef.current) {
+        lightRef.current = nextLight;
+        setIsLightMode(nextLight);
+      }
     };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [pathname]);
+    const scheduleEval = () => {
+      if (rafRef.current === null) {
+        rafRef.current = window.requestAnimationFrame(evaluateSurface);
+      }
+    };
+
+    evaluateSurface();
+    const settleTimer = setTimeout(evaluateSurface, 80);
+
+    window.addEventListener("scroll", scheduleEval, { passive: true });
+    window.addEventListener("resize", scheduleEval, { passive: true });
+
+    return () => {
+      clearTimeout(settleTimer);
+      window.removeEventListener("scroll", scheduleEval);
+      window.removeEventListener("resize", scheduleEval);
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [pathname, cancelCloseTimer]);
+
+  // Close menus on Escape or clicking outside header
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onPointerDown);
+    };
+  }, []);
 
   const handleLogout = async () => {
     await logout();
+    setOpenMenu(null);
+    setMobileOpen(false);
     router.push("/");
   };
 
+  const isRouteActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
   return (
-    <div className="fixed top-0 left-0 right-0 z-50">
-      {/* Top Cobalt Announcement Bar — exact #006ddd */}
-      <div className="bg-[#006ddd] text-white text-center px-4 py-2 text-[13px] font-mono tracking-tight">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span>
-            Launch: <strong>Nexos Swarms, Hive-Minds &amp; Dynamic LLM Routing</strong> — cut Gemini 4 Carbon &amp; Claude Opus 5.5 bills up to 89.1%.
+    <div ref={headerRef} className="fixed top-0 left-0 right-0 z-50">
+      {/* Top Cobalt Announcement Bar — compact & single-line safe on mobile and desktop */}
+      <div className="bg-[#006ddd] text-white text-center px-3 sm:px-4 py-1.5 sm:py-2 text-[12px] sm:text-[13px] font-mono tracking-tight border-b border-white/15">
+        <div className="max-w-7xl mx-auto flex items-center justify-center gap-x-2.5 truncate">
+          <span className="truncate">
+            <strong className="font-semibold">Nexos v2 Launch:</strong>{" "}
+            <span className="hidden md:inline">
+              Swarms, Hive-Minds &amp; Dynamic LLM Routing — cut Gemini 4 &amp; Claude 5.5 bills up to 89.1%.
+            </span>
+            <span className="md:hidden">Swarms, Hive-Minds &amp; -89.1% Frontier Routing</span>
           </span>
           <span className="opacity-50 hidden sm:inline">|</span>
           <Link
             href="/llm-routing"
-            className="inline-flex items-center gap-1 font-medium underline underline-offset-4 hover:text-[#e5f4ff]"
+            className="inline-flex items-center gap-1 font-medium underline underline-offset-4 hover:text-[#e5f4ff] shrink-0"
           >
-            Inspect Frontier Savings <ArrowUpRight className="w-3.5 h-3.5" />
+            <span>See Proof</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </div>
 
-      {/* Adaptive Rounded Glass Navbar */}
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 pt-3">
-        <nav
-          onMouseLeave={() => setOpenMenu(null)}
-          className={`relative rounded-[10px] border px-5 h-[66px] flex items-center justify-between transition-all duration-300 backdrop-blur-md ${
-            isLightNav
-              ? "bg-white/92 border-[#dae1e6] text-[#030710] shadow-[0_10px_30px_rgba(3,7,16,0.08)]"
-              : "bg-[#030710]/88 border-[#2f4b68]/80 text-[#cce9ff] shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
-          }`}
+      {/* Seamless Silky Cross-Dissolving Frosted Glass Navbar */}
+      <div className="max-w-[1380px] mx-auto px-3 sm:px-6 pt-2.5 sm:pt-3">
+        <div
+          className="relative"
+          onMouseEnter={cancelCloseTimer}
+          onMouseLeave={scheduleCloseMenu}
         >
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-            <BrandMark
-              className="w-6 h-6 transition-transform duration-300 group-hover:rotate-12"
-              color={isLightNav ? "#030710" : "#ffffff"}
-              accent={isLightNav ? "#006ddd" : "#7fc8ff"}
-            />
-            <span
-              className={`font-display text-[20px] font-semibold tracking-tight ${
-                isLightNav ? "text-[#030710]" : "text-white"
-              }`}
-            >
-              Nexos
-            </span>
-          </Link>
-
-          {/* Desktop Center Links */}
-          <div className="hidden lg:flex items-center gap-6 font-mono text-[13.5px]">
-            <button
-              type="button"
-              onMouseEnter={() => setOpenMenu("products")}
-              onClick={() => setOpenMenu(openMenu === "products" ? null : "products")}
-              className={`flex items-center gap-1 py-2 transition-colors ${
-                isLightNav ? "hover:text-[#006ddd]" : "hover:text-white"
-              }`}
-            >
-              Products <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === "products" ? "rotate-180" : ""}`} />
-            </button>
-
-            <Link
-              href="/swarms"
-              className={pathname === "/swarms" ? "text-[#7fc8ff] font-semibold" : isLightNav ? "hover:text-[#006ddd]" : "hover:text-white"}
-            >
-              Swarms
-            </Link>
-
-            <Link
-              href="/hive-mind"
-              className={pathname === "/hive-mind" ? "text-[#7fc8ff] font-semibold" : isLightNav ? "hover:text-[#006ddd]" : "hover:text-white"}
-            >
-              Hive-Minds
-            </Link>
-
-            <Link
-              href="/llm-routing"
-              className={`inline-flex items-center gap-1 font-medium ${
-                isLightNav ? "text-[#006ddd]" : "text-[#7fc8ff]"
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" /> LLM Routing
-            </Link>
-
-            <button
-              type="button"
-              onMouseEnter={() => setOpenMenu("resources")}
-              onClick={() => setOpenMenu(openMenu === "resources" ? null : "resources")}
-              className={`flex items-center gap-1 py-2 transition-colors ${
-                isLightNav ? "hover:text-[#006ddd]" : "hover:text-white"
-              }`}
-            >
-              Resources <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === "resources" ? "rotate-180" : ""}`} />
-            </button>
-
-            <Link href="/pricing" className={isLightNav ? "hover:text-[#006ddd]" : "hover:text-white"}>
-              Pricing
-            </Link>
-          </div>
-
-          {/* Desktop Right Auth & Dashboard Controls */}
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-            {user ? (
-              <>
-                <Link
-                  href="/dashboard"
-                  className={isLightNav ? "btn-primary-light !py-2 !px-4" : "btn-primary-dark !py-2 !px-4"}
-                >
-                  <LayoutDashboard className="w-4 h-4" /> Dashboard
-                </Link>
-                <span
-                  className={`font-mono text-[11.5px] uppercase px-2.5 py-1.5 rounded-md border ${
-                    user.paid
-                      ? "bg-[#027a48]/20 border-[#027a48]/60 text-[#a6f4c5]"
-                      : isLightNav
-                      ? "bg-[#fef3c7] border-[#f59e0b] text-[#92400e]"
-                      : "bg-[#7a2e0e]/40 border-[#f79009]/60 text-[#fec84b]"
-                  }`}
-                >
-                  {user.paid ? user.plan : "Paywall Locked"}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  title={`Log out (${user.email})`}
-                  className={`p-2 rounded-md border transition-colors ${
-                    isLightNav
-                      ? "border-[#dae1e6] text-[#030710] hover:bg-[#f2faff]"
-                      : "border-[#2f4b68] text-[#cce9ff] hover:border-[#7fc8ff] hover:text-white"
-                  }`}
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className={isLightNav ? "btn-secondary-light !py-2 !px-4" : "btn-secondary-dark !py-2 !px-4"}
-                >
-                  <LogIn className="w-4 h-4" /> Log in
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className={isLightNav ? "btn-primary-light !py-2 !px-4" : "btn-primary-dark !py-2 !px-4"}
-                >
-                  <Lock className="w-3.5 h-3.5" /> Dashboard
-                </Link>
-              </>
-            )}
-          </div>
-
-          {/* Mobile Menu Button */}
-          <button
-            type="button"
-            aria-label="Toggle Menu"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="lg:hidden p-2 rounded-md border border-current/20"
+          <nav
+            ref={navRef}
+            data-theme-mode={isLightMode ? "light" : "dark"}
+            className={`relative rounded-[11px] border px-4 sm:px-5 h-[62px] sm:h-[66px] flex items-center justify-between backdrop-blur-2xl backdrop-saturate-150 transition-all ${SMOOTH_EASE} ${
+              isLightMode
+                ? "bg-white/90 border-[#cbd9e6] text-[#1e293b] shadow-[0_10px_30px_rgba(3,7,16,0.08)]"
+                : "bg-[#030710]/85 border-[#2f4b68]/80 text-[#cce9ff] shadow-[0_14px_38px_rgba(0,0,0,0.48)]"
+            }`}
           >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+            {/* Brand Logo */}
+            <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+              <BrandMark
+                className="w-6 h-6 transition-transform duration-300 group-hover:rotate-12"
+                color={isLightMode ? "#030710" : "#ffffff"}
+                accent={isLightMode ? "#006ddd" : "#7fc8ff"}
+              />
+              <span
+                className={`font-display text-[20px] font-semibold tracking-tight transition-colors ${SMOOTH_EASE} ${
+                  isLightMode ? "text-[#030710]" : "text-white"
+                }`}
+              >
+                Nexos
+              </span>
+            </Link>
 
-          {/* Products Mega Dropdown */}
-          {openMenu === "products" && (
-            <div
-              onMouseEnter={() => setOpenMenu("products")}
-              onMouseLeave={() => setOpenMenu(null)}
-              className={`absolute top-[74px] left-0 right-0 rounded-xl border p-6 shadow-2xl grid grid-cols-12 gap-6 ${
-                isLightNav
-                  ? "bg-white border-[#dae1e6] text-[#030710]"
-                  : "bg-[#0d1322] border-[#2f4b68] text-[#e5f4ff]"
-              }`}
-            >
-              <div className="col-span-7">
-                <div className="font-mono text-xs uppercase tracking-wider mb-3 opacity-60">
-                  Nexos Agent Control Plane (LangSmith Parity + Paywall Suite)
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {PLATFORM_PRODUCTS.map((p) => (
-                    <Link
-                      key={p.href}
-                      href={p.href}
-                      onClick={() => setOpenMenu(null)}
-                      className={`p-3 rounded-lg border transition-all ${
-                        p.highlight
-                          ? isLightNav
-                            ? "bg-[#e5f4ff] border-[#006ddd]/50 hover:border-[#006ddd]"
-                            : "bg-[#161f34] border-[#7fc8ff]/50 hover:border-[#7fc8ff]"
-                          : isLightNav
-                          ? "border-transparent hover:border-[#b2deff] hover:bg-[#f2faff]"
-                          : "border-transparent hover:border-[#2f4b68] hover:bg-[#161f34]"
-                      }`}
-                    >
-                      <div className="font-mono text-[13.5px] font-medium flex items-center justify-between">
-                        {p.name}
-                        <ArrowUpRight className="w-3.5 h-3.5 opacity-55" />
-                      </div>
-                      <p className="text-[12.5px] mt-1 opacity-75 leading-snug">{p.desc}</p>
-                    </Link>
-                  ))}
-                </div>
-              </div>
+            {/* Desktop Center Navigation */}
+            <div className="hidden lg:flex items-center gap-1.5 font-mono text-[13.5px]">
+              <button
+                type="button"
+                aria-expanded={openMenu === "products"}
+                onMouseEnter={() => openDropdown("products")}
+                onClick={() => setOpenMenu(openMenu === "products" ? null : "products")}
+                className={`flex items-center gap-1 px-3 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                  openMenu === "products"
+                    ? isLightMode
+                      ? "bg-[#e5f4ff] text-[#006ddd]"
+                      : "bg-white/10 text-[#7fc8ff]"
+                    : isLightMode
+                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
+                    : "hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                Products
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    openMenu === "products" ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
 
-              <div className="col-span-5 border-l pl-6 border-current/10">
-                <div className="font-mono text-xs uppercase tracking-wider mb-3 opacity-60">
-                  Collective Intelligence, Routing &amp; SDKs
-                </div>
-                <div className="flex flex-col gap-2">
-                  {COLLECTIVE_AND_OSS.map((p) => (
-                    <Link
-                      key={p.href}
-                      href={p.href}
-                      onClick={() => setOpenMenu(null)}
-                      className={`p-3 rounded-lg border transition-all ${
-                        p.highlight
-                          ? isLightNav
-                            ? "bg-[#e5f4ff]/70 border-[#006ddd]/35 hover:border-[#006ddd]"
-                            : "bg-[#161f34]/80 border-[#7fc8ff]/40 hover:border-[#7fc8ff]"
-                          : isLightNav
-                          ? "border-transparent hover:border-[#b2deff] hover:bg-[#f2faff]"
-                          : "border-transparent hover:border-[#2f4b68] hover:bg-[#161f34]"
-                      }`}
-                    >
-                      <div className="font-mono text-[13.5px] font-medium flex items-center justify-between">
-                        <span>{p.name}</span>
-                        <ArrowUpRight className="w-3.5 h-3.5 opacity-60" />
-                      </div>
-                      <p className="text-[12.5px] mt-0.5 opacity-75 leading-snug">{p.desc}</p>
-                    </Link>
-                  ))}
-                </div>
-              </div>
+              <Link
+                href="/swarms"
+                className={`px-3 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                  isRouteActive("/swarms")
+                    ? isLightMode
+                      ? "bg-[#e5f4ff] text-[#006ddd] font-semibold"
+                      : "bg-white/10 text-[#7fc8ff] font-semibold"
+                    : isLightMode
+                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
+                    : "hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                Swarms
+              </Link>
+
+              <Link
+                href="/hive-mind"
+                className={`px-3 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                  isRouteActive("/hive-mind")
+                    ? isLightMode
+                      ? "bg-[#e5f4ff] text-[#006ddd] font-semibold"
+                      : "bg-white/10 text-[#7fc8ff] font-semibold"
+                    : isLightMode
+                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
+                    : "hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                Hive-Minds
+              </Link>
+
+              <Link
+                href="/llm-routing"
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-medium transition-colors ${SMOOTH_EASE} ${
+                  isLightMode
+                    ? isRouteActive("/llm-routing")
+                      ? "bg-[#e5f4ff] text-[#006ddd] font-semibold"
+                      : "text-[#006ddd] hover:bg-[#f2faff]"
+                    : isRouteActive("/llm-routing")
+                    ? "bg-white/10 text-[#7fc8ff] font-semibold"
+                    : "text-[#7fc8ff] hover:bg-white/5"
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>LLM Routing</span>
+              </Link>
+
+              <button
+                type="button"
+                aria-expanded={openMenu === "resources"}
+                onMouseEnter={() => openDropdown("resources")}
+                onClick={() => setOpenMenu(openMenu === "resources" ? null : "resources")}
+                className={`flex items-center gap-1 px-3 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                  openMenu === "resources"
+                    ? isLightMode
+                      ? "bg-[#e5f4ff] text-[#006ddd]"
+                      : "bg-white/10 text-[#7fc8ff]"
+                    : isLightMode
+                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
+                    : "hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                Resources
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    openMenu === "resources" ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              <Link
+                href="/pricing"
+                className={`px-3 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                  isRouteActive("/pricing")
+                    ? isLightMode
+                      ? "bg-[#e5f4ff] text-[#006ddd] font-semibold"
+                      : "bg-white/10 text-[#7fc8ff] font-semibold"
+                    : isLightMode
+                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
+                    : "hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                Pricing
+              </Link>
             </div>
-          )}
 
-          {/* Resources Dropdown */}
-          {openMenu === "resources" && (
-            <div
-              onMouseEnter={() => setOpenMenu("resources")}
-              onMouseLeave={() => setOpenMenu(null)}
-              className={`absolute top-[74px] left-1/3 w-[520px] rounded-xl border p-5 shadow-2xl ${
-                isLightNav
-                  ? "bg-white border-[#dae1e6] text-[#030710]"
-                  : "bg-[#0d1322] border-[#2f4b68] text-[#e5f4ff]"
-              }`}
-            >
-              <div className="font-mono text-xs uppercase tracking-wider mb-3 opacity-60">
-                Developer Docs, SDKs &amp; Frontier Research
-              </div>
-              <div className="flex flex-col gap-2">
-                {RESOURCES.map((r) => (
+            {/* Desktop Right Auth & Dashboard Controls */}
+            <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+              {user ? (
+                <>
                   <Link
-                    key={r.href}
-                    href={r.href}
-                    onClick={() => setOpenMenu(null)}
-                    className={`p-3 rounded-lg border border-transparent transition-all ${
-                      isLightNav
-                        ? "hover:border-[#b2deff] hover:bg-[#f2faff]"
-                        : "hover:border-[#2f4b68] hover:bg-[#161f34]"
+                    href="/dashboard"
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-[7px] font-mono text-[13.5px] font-medium shadow-sm transition-all ${SMOOTH_EASE} hover:-translate-y-[1px] ${
+                      isLightMode
+                        ? "bg-[#030710] text-[#f2faff] hover:bg-[#161f34]"
+                        : "bg-[#e5f4ff] text-[#030710] hover:bg-white"
                     }`}
                   >
-                    <div className="font-mono text-[14px] font-medium flex items-center justify-between">
-                      {r.name}
-                      <ArrowUpRight className="w-3.5 h-3.5 opacity-50" />
-                    </div>
-                    <p className="text-[12.5px] mt-0.5 opacity-70">{r.desc}</p>
+                    <LayoutDashboard className="w-4 h-4" /> Dashboard
                   </Link>
-                ))}
+                  <Link
+                    href="/pricing"
+                    className={`font-mono text-[11.5px] font-semibold uppercase px-2.5 py-1.5 rounded-md border transition-colors ${SMOOTH_EASE} ${
+                      user.paid
+                        ? isLightMode
+                          ? "bg-[#ecfdf3] border-[#6ce9a6] text-[#027a48]"
+                          : "bg-[#027a48]/25 border-[#10b981]/60 text-[#a6f4c5]"
+                        : isLightMode
+                        ? "bg-[#fef3c7] border-[#f59e0b]/80 text-[#92400e]"
+                        : "bg-[#7a2e0e]/45 border-[#f79009]/65 text-[#fec84b]"
+                    }`}
+                  >
+                    {user.paid ? user.plan : "Paywall Locked"}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    aria-label="Log out"
+                    title={`Log out (${user.email})`}
+                    className={`p-2 rounded-[7px] border transition-colors ${SMOOTH_EASE} ${
+                      isLightMode
+                        ? "bg-white border-[#cbd5e1] text-[#030710] hover:bg-[#f2faff] hover:border-[#006ddd]"
+                        : "bg-[#0d1322]/60 border-[#2f4b68] text-[#cce9ff] hover:border-[#7fc8ff] hover:text-white"
+                    }`}
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-[7px] border font-mono text-[13.5px] font-medium transition-colors ${SMOOTH_EASE} ${
+                      isLightMode
+                        ? "bg-white border-[#cbd5e1] text-[#030710] hover:bg-[#f2faff] hover:border-[#006ddd]"
+                        : "bg-[#0d1322]/55 border-[#2f4b68] text-[#e5f4ff] hover:border-[#7fc8ff] hover:text-white"
+                    }`}
+                  >
+                    <LogIn className="w-4 h-4" /> Log in
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-[7px] font-mono text-[13.5px] font-medium shadow-sm transition-all ${SMOOTH_EASE} hover:-translate-y-[1px] ${
+                      isLightMode
+                        ? "bg-[#030710] text-[#f2faff] hover:bg-[#161f34]"
+                        : "bg-[#e5f4ff] text-[#030710] hover:bg-white"
+                    }`}
+                  >
+                    <Lock className="w-3.5 h-3.5" /> Dashboard
+                  </Link>
+                </>
+              )}
+            </div>
+
+            {/* Mobile Menu Button */}
+            <button
+              type="button"
+              aria-label="Toggle Menu"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className={`lg:hidden p-2 rounded-lg border transition-colors ${SMOOTH_EASE} ${
+                isLightMode
+                  ? "border-[#cbd5e1] text-[#030710] bg-white"
+                  : "border-[#2f4b68] text-white bg-[#0d1322]/60"
+              }`}
+            >
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </nav>
+
+          {/* Products Mega Dropdown — opaque /95 glass + seamless top-full hover bridge */}
+          {openMenu === "products" && (
+            <div
+              onMouseEnter={cancelCloseTimer}
+              onMouseLeave={scheduleCloseMenu}
+              className="hidden lg:block absolute top-full left-0 right-0 pt-2.5 z-50"
+            >
+              <div
+                className={`rounded-xl border p-6 shadow-2xl grid grid-cols-12 gap-6 backdrop-blur-2xl transition-colors ${SMOOTH_EASE} ${
+                  isLightMode
+                    ? "bg-white/95 border-[#cbd9e6] text-[#030710]"
+                    : "bg-[#0d1322]/95 border-[#2f4b68] text-[#e5f4ff]"
+                }`}
+              >
+                <div className="col-span-7">
+                  <div className="font-mono text-xs uppercase tracking-wider mb-3 opacity-60">
+                    Nexos Agent Control Plane (LangSmith Parity + Neural Mesh)
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {PLATFORM_PRODUCTS.map((p) => (
+                      <Link
+                        key={p.href}
+                        href={p.href}
+                        onClick={() => setOpenMenu(null)}
+                        className={`p-3 rounded-lg border transition-all ${
+                          p.highlight
+                            ? isLightMode
+                              ? "bg-[#e5f4ff] border-[#006ddd]/45 hover:border-[#006ddd]"
+                              : "bg-[#161f34] border-[#7fc8ff]/50 hover:border-[#7fc8ff]"
+                            : isLightMode
+                            ? "border-transparent hover:border-[#b2deff] hover:bg-[#f2faff]"
+                            : "border-transparent hover:border-[#2f4b68] hover:bg-[#161f34]"
+                        }`}
+                      >
+                        <div className="font-mono text-[13.5px] font-medium flex items-center justify-between">
+                          {p.name}
+                          <ArrowUpRight className="w-3.5 h-3.5 opacity-55" />
+                        </div>
+                        <p className="text-[12.5px] mt-1 opacity-75 leading-snug">{p.desc}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="col-span-5 border-l pl-6 border-current/10">
+                  <div className="font-mono text-xs uppercase tracking-wider mb-3 opacity-60">
+                    Collective Intelligence, Routing &amp; SDKs
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {COLLECTIVE_AND_OSS.map((p) => (
+                      <Link
+                        key={p.href}
+                        href={p.href}
+                        onClick={() => setOpenMenu(null)}
+                        className={`p-3 rounded-lg border transition-all ${
+                          p.highlight
+                            ? isLightMode
+                              ? "bg-[#e5f4ff]/75 border-[#006ddd]/35 hover:border-[#006ddd]"
+                              : "bg-[#161f34]/85 border-[#7fc8ff]/40 hover:border-[#7fc8ff]"
+                            : isLightMode
+                            ? "border-transparent hover:border-[#b2deff] hover:bg-[#f2faff]"
+                            : "border-transparent hover:border-[#2f4b68] hover:bg-[#161f34]"
+                        }`}
+                      >
+                        <div className="font-mono text-[13.5px] font-medium flex items-center justify-between">
+                          <span>{p.name}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 opacity-60" />
+                        </div>
+                        <p className="text-[12.5px] mt-0.5 opacity-75 leading-snug">{p.desc}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           )}
-        </nav>
 
-        {/* Mobile Drawer */}
+          {/* Resources Dropdown — opaque /95 glass + seamless top-full hover bridge */}
+          {openMenu === "resources" && (
+            <div
+              onMouseEnter={cancelCloseTimer}
+              onMouseLeave={scheduleCloseMenu}
+              className="hidden lg:block absolute top-full left-1/3 pt-2.5 z-50"
+            >
+              <div
+                className={`w-[520px] rounded-xl border p-5 shadow-2xl backdrop-blur-2xl transition-colors ${SMOOTH_EASE} ${
+                  isLightMode
+                    ? "bg-white/95 border-[#cbd9e6] text-[#030710]"
+                    : "bg-[#0d1322]/95 border-[#2f4b68] text-[#e5f4ff]"
+                }`}
+              >
+                <div className="font-mono text-xs uppercase tracking-wider mb-3 opacity-60">
+                  Developer Docs, SDKs &amp; Frontier Research
+                </div>
+                <div className="flex flex-col gap-2">
+                  {RESOURCES.map((r) => (
+                    <Link
+                      key={r.href}
+                      href={r.href}
+                      onClick={() => setOpenMenu(null)}
+                      className={`p-3 rounded-lg border border-transparent transition-all ${
+                        isLightMode
+                          ? "hover:border-[#b2deff] hover:bg-[#f2faff]"
+                          : "hover:border-[#2f4b68] hover:bg-[#161f34]"
+                      }`}
+                    >
+                      <div className="font-mono text-[14px] font-medium flex items-center justify-between">
+                        {r.name}
+                        <ArrowUpRight className="w-3.5 h-3.5 opacity-50" />
+                      </div>
+                      <p className="text-[12.5px] mt-0.5 opacity-70">{r.desc}</p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Adaptive Mobile Drawer (Crisp /95 Glass Light/Dark Matched) */}
         {mobileOpen && (
-          <div className="lg:hidden mt-2 rounded-xl border border-[#2f4b68] bg-[#0d1322] text-[#e5f4ff] p-5 shadow-2xl max-h-[80vh] overflow-y-auto">
-            <div className="font-mono text-xs uppercase tracking-wider text-[#7fc8ff] mb-2">
+          <div
+            className={`lg:hidden mt-2 rounded-xl border p-5 shadow-2xl max-h-[80vh] overflow-y-auto backdrop-blur-2xl transition-colors ${SMOOTH_EASE} ${
+              isLightMode
+                ? "bg-white/95 border-[#cbd9e6] text-[#030710]"
+                : "bg-[#0d1322]/95 border-[#2f4b68] text-[#e5f4ff]"
+            }`}
+          >
+            <div
+              className={`font-mono text-xs uppercase tracking-wider mb-2 ${
+                isLightMode ? "text-[#006ddd]" : "text-[#7fc8ff]"
+              }`}
+            >
               Collective Intelligence &amp; Routing
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
               {COLLECTIVE_AND_OSS.map((p) => (
-                <Link key={p.href} href={p.href} onClick={() => setMobileOpen(false)} className="p-2.5 rounded-lg bg-[#161f34] font-mono text-sm border border-[#2f4b68]">
+                <Link
+                  key={p.href}
+                  href={p.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`p-2.5 rounded-lg font-mono text-sm border ${
+                    isLightMode
+                      ? "bg-[#f2faff] border-[#b2deff] text-[#030710]"
+                      : "bg-[#161f34] border-[#2f4b68] text-[#e5f4ff]"
+                  }`}
+                >
                   {p.name}
                 </Link>
               ))}
             </div>
-            <div className="font-mono text-xs uppercase tracking-wider text-[#7fc8ff] mb-2">Platform Products</div>
+
+            <div
+              className={`font-mono text-xs uppercase tracking-wider mb-2 ${
+                isLightMode ? "text-[#006ddd]" : "text-[#7fc8ff]"
+              }`}
+            >
+              Platform Products
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
               {PLATFORM_PRODUCTS.map((p) => (
-                <Link key={p.href} href={p.href} onClick={() => setMobileOpen(false)} className="p-2.5 rounded-lg bg-[#161f34]/70 font-mono text-sm">
+                <Link
+                  key={p.href}
+                  href={p.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`p-2.5 rounded-lg font-mono text-sm ${
+                    isLightMode ? "bg-[#f8fafc] text-[#030710]" : "bg-[#161f34]/70 text-[#e5f4ff]"
+                  }`}
+                >
                   {p.name}
                 </Link>
               ))}
             </div>
-            <div className="flex flex-wrap gap-3 pt-3 border-t border-[#2f4b68]">
+
+            <div className="flex flex-wrap gap-3 pt-3 border-t border-current/15">
               {user ? (
                 <>
-                  <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="btn-primary-dark flex-1">
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                    className={isLightMode ? "btn-primary-light flex-1" : "btn-primary-dark flex-1"}
+                  >
                     Dashboard ({user.plan})
                   </Link>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      handleLogout();
-                    }}
-                    className="btn-secondary-dark flex-1"
+                    onClick={handleLogout}
+                    className={isLightMode ? "btn-secondary-light flex-1" : "btn-secondary-dark flex-1"}
                   >
                     Log out
                   </button>
                 </>
               ) : (
                 <>
-                  <Link href="/login" onClick={() => setMobileOpen(false)} className="btn-secondary-dark flex-1">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className={isLightMode ? "btn-secondary-light flex-1" : "btn-secondary-dark flex-1"}
+                  >
                     Log in
                   </Link>
-                  <Link href="/pricing" onClick={() => setMobileOpen(false)} className="btn-primary-dark flex-1">
+                  <Link
+                    href="/pricing"
+                    onClick={() => setMobileOpen(false)}
+                    className={isLightMode ? "btn-primary-light flex-1" : "btn-primary-dark flex-1"}
+                  >
                     Unlock Plans
                   </Link>
                 </>

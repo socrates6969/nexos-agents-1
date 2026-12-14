@@ -61,7 +61,7 @@ const STAGES: LifecycleStage[] = [
     ],
     links: [
       { label: "Evaluation", href: "/langsmith/evaluation" },
-      { label: "7-Model Benchmarks", href: "/neural-mesh#benchmarks" },
+      { label: "Frontier Savings Proof", href: "/llm-routing" },
     ],
   },
   {
@@ -410,7 +410,7 @@ function InteractiveStageGraphic({ stageIndex }: { stageIndex: number }) {
             {[
               { name: "1. neural_mesh.route_and_slice", ms: "1.8 ms", width: "16%", detail: "Routed to ruflo-core:coder · Cut prompt 1,040 → 265 tok (-74.5%)", color: "bg-[#006ddd]" },
               { name: "2. obstacle_predictor.scm_guard", ms: "0.9 ms", width: "12%", detail: "Anticipated AB-BA deadlock + float precision drift BEFORE LLM call", color: "bg-[#7fc8ff]" },
-              { name: "3. llm_gateway.generate(qwen)", ms: "412 ms", width: "68%", detail: "265 prompt tok + 194 completion tok · Cost: $0.0004 (vs $0.0021 baseline)", color: "bg-[#7e65ae]" },
+              { name: "3. llm_gateway.route(hydrogen/sonnet)", ms: "290 ms", width: "68%", detail: "265 prompt tok + 194 completion tok · Cost: $0.0014 (vs $0.0126 Opus 5.5 baseline)", color: "bg-[#7e65ae]" },
               { name: "4. verifier.consolidate_engram", ms: "3.1 ms", width: "22%", detail: "6/6 unit tests passed · Signed engram saved to collective store (EWC protected)", color: "bg-[#027a48]" },
             ].map((sp, i) => (
               <button
@@ -438,7 +438,7 @@ function InteractiveStageGraphic({ stageIndex }: { stageIndex: number }) {
             {[
               "Routed to ruflo-core:coder · Cut prompt 1,040 → 265 tok (-74.5%)",
               "Anticipated AB-BA deadlock + float precision drift BEFORE LLM call",
-              "265 prompt tok + 194 completion tok · Cost: $0.0004 (vs $0.0021 baseline)",
+              "265 prompt tok + 194 completion tok · Cost: $0.0014 (vs $0.0126 Opus 5.5 baseline)",
               "6/6 unit tests passed · Signed engram saved to collective store (EWC protected)",
             ][selectedSpan]}
           </div>
@@ -550,12 +550,13 @@ export function LifecycleWheelSection() {
   const [activeStage, setActiveStage] = useState(0);
   const [scrollProgress, setScrollProgress] = useState(0);
 
-  // Genuine GSAP ScrollTrigger linking vertical scroll position directly to orbital wheel rotation & stage index!
+  // Genuine GSAP ScrollTrigger linking vertical scroll position directly to orbital wheel rotation on desktop (>=1024px)
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el) return;
 
-    const ctx = gsap.context(() => {
+    const mm = gsap.matchMedia();
+    mm.add("(min-width: 1024px)", () => {
       ScrollTrigger.create({
         trigger: el,
         start: "top top",
@@ -568,13 +569,17 @@ export function LifecycleWheelSection() {
           setActiveStage(idx);
         },
       });
-    }, wrapperRef);
+    });
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, []);
 
   const jumpToStage = (idx: number) => {
     setActiveStage(idx);
+    if (window.innerWidth < 1024) {
+      setScrollProgress(idx / (STAGES.length - 1));
+      return;
+    }
     const el = wrapperRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -592,11 +597,10 @@ export function LifecycleWheelSection() {
     <section
       ref={wrapperRef}
       id="lifecycle"
-      className="relative bg-[#05070b] text-[#e8edf5]"
-      style={{ height: "340vh" }}
+      className="relative bg-[#05070b] text-[#e8edf5] h-auto lg:h-[340vh]"
     >
-      {/* Sticky Full-Viewport Stage Container */}
-      <div className="sticky top-0 min-h-screen flex flex-col justify-center overflow-hidden pt-28 pb-12">
+      {/* Sticky Full-Viewport Stage Container on Desktop, Clean Natural Flow on Mobile */}
+      <div className="relative lg:sticky lg:top-0 lg:min-h-screen flex flex-col justify-center overflow-hidden pt-20 lg:pt-28 pb-16 lg:pb-12">
         {/* Section Header — exact #7fc8ff 56px weight 300 from langchain.com */}
         <div className="text-center px-6 mb-8 lg:mb-10">
           <h2 className="font-display text-[36px] sm:text-[48px] lg:text-[56px] font-light leading-[1.08] tracking-tight text-[#7fc8ff]">
@@ -628,7 +632,7 @@ export function LifecycleWheelSection() {
         <div className="max-w-[1400px] w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* LEFT: Rotating Orbital Wheel with Morphing Stage Logo */}
           <div className="hidden lg:flex lg:col-span-3 relative h-[480px] items-center justify-start">
-            <div className="relative w-[420px] h-[420px] -ml-[200px]">
+            <div className="relative w-[420px] h-[420px] -ml-[180px] xl:-ml-[198px]">
               {/* Concentric Orbital SVG Rings */}
               <svg viewBox="0 0 420 420" className="w-full h-full overflow-visible">
                 <defs>

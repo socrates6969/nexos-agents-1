@@ -398,41 +398,43 @@ function DashboardWorkspace() {
 
       {/* LangSmith-Grade Persistent Sidebar + Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Navigation Sidebar */}
-        <aside className="lg:col-span-3 rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-3 space-y-1 lg:sticky lg:top-[122px]">
-          <div className="px-3 py-2 font-mono text-[11.5px] uppercase tracking-wider text-[#cce9ff]/50">
+        {/* Left Navigation Sidebar (horizontal pill bar on mobile, sticky rail on desktop) */}
+        <aside className="lg:col-span-3 rounded-2xl bg-[#0d1322] border border-[#2f4b68] p-3 lg:sticky lg:top-[122px]">
+          <div className="hidden lg:block px-3 py-2 font-mono text-[11.5px] uppercase tracking-wider text-[#cce9ff]/50">
             Workspace Modules
           </div>
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-mono text-[13.5px] transition-all text-left ${
-                  active
-                    ? "bg-[#006ddd] text-white font-semibold shadow-md"
-                    : "text-[#cce9ff]/80 hover:bg-[#161f34] hover:text-white"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </span>
-                {item.badge && (
-                  <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-white/15 text-white">{item.badge}</span>
-                )}
-              </button>
-            );
-          })}
+          <div className="flex lg:flex-col gap-1.5 lg:gap-1 overflow-x-auto pb-1 lg:pb-0">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`shrink-0 lg:w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-mono text-[13px] lg:text-[13.5px] transition-all text-left whitespace-nowrap ${
+                    active
+                      ? "bg-[#006ddd] text-white font-semibold shadow-md"
+                      : "text-[#cce9ff]/80 hover:bg-[#161f34] hover:text-white"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge && (
+                    <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-white/15 text-white">{item.badge}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Compact Quota Card */}
-          <div className="mt-4 p-3.5 rounded-xl bg-[#070b14] border border-[#2f4b68]/70 space-y-2">
-            <div className="flex items-center justify-between font-mono text-[12px]">
+          <div className="mt-3 lg:mt-4 p-3.5 rounded-xl bg-[#070b14] border border-[#2f4b68]/70 space-y-2">
+            <div className="flex items-center justify-between font-mono text-[12px] tabular-nums">
               <span className="text-[#7fc8ff]">Monthly Budget Cap</span>
-              <span className="text-white font-semibold">${routingConfig.monthlyBudgetCapUsd.toLocaleString()}</span>
+              <span className="text-white font-semibold">${routingConfig.monthlyBudgetCapUsd.toLocaleString("en-US")}</span>
             </div>
             <div className="w-full h-2 rounded-full bg-[#161f34] overflow-hidden">
               <div
@@ -440,8 +442,8 @@ function DashboardWorkspace() {
                 style={{ width: `${Math.min(100, Math.round((totals.cost / Math.max(1, routingConfig.monthlyBudgetCapUsd)) * 100))}%` }}
               />
             </div>
-            <div className="font-mono text-[11.5px] text-[#cce9ff]/65">
-              Used: ${totals.cost.toLocaleString()} · Saved via Mesh: <span className="text-[#a6f4c5]">${totals.saved.toLocaleString()}</span>
+            <div className="font-mono text-[11.5px] text-[#cce9ff]/65 tabular-nums">
+              Used: ${totals.cost.toLocaleString("en-US")} · Saved via Mesh: <span className="text-[#a6f4c5]">${totals.saved.toLocaleString("en-US")}</span>
             </div>
           </div>
         </aside>
@@ -454,9 +456,9 @@ function DashboardWorkspace() {
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
                   { label: "Active Agents & Clusters", val: `${agents.filter((a) => a.status === "running").length} / ${agents.length}`, sub: "Swarms · Hive-Minds · Deep", icon: Bot, accent: "text-[#7fc8ff]" },
-                  { label: "Monthly Production Runs", val: `${(totals.runs / 1000).toFixed(0)}k`, sub: `Avg ${totals.avgCache}% Reflex Cache hit`, icon: Zap, accent: "text-white" },
-                  { label: "Net Frontier Spend", val: `$${totals.cost.toLocaleString()}/mo`, sub: `vs $${totals.baseline.toLocaleString()} unrouted`, icon: Coins, accent: "text-[#7fc8ff]" },
-                  { label: "Monthly Token Savings", val: `$${totals.saved.toLocaleString()}`, sub: `-${totals.pctSaved}% via Mesh + Router`, icon: TrendingDown, accent: "text-[#a6f4c5]" },
+                  { label: "Monthly Production Runs", val: `${Math.round(totals.runs / 1000).toLocaleString("en-US")}k`, sub: `Avg ${totals.avgCache}% Reflex Cache hit`, icon: Zap, accent: "text-white" },
+                  { label: "Net Frontier Spend", val: `$${totals.cost.toLocaleString("en-US")}/mo`, sub: `vs $${totals.baseline.toLocaleString("en-US")} unrouted`, icon: Coins, accent: "text-[#7fc8ff]" },
+                  { label: "Monthly Token Savings", val: `$${totals.saved.toLocaleString("en-US")}`, sub: `-${totals.pctSaved}% via Mesh + Router`, icon: TrendingDown, accent: "text-[#a6f4c5]" },
                 ].map((kpi) => {
                   const Icon = kpi.icon;
                   return (
@@ -1078,7 +1080,7 @@ function DashboardWorkspace() {
               <div>
                 <div className="flex justify-between font-mono text-[13px] mb-1.5">
                   <span className="text-[#cce9ff]">Hard Monthly Frontier Spend Cap</span>
-                  <span className="text-[#7fc8ff] font-semibold">${routingConfig.monthlyBudgetCapUsd.toLocaleString()}/mo</span>
+                  <span className="text-[#7fc8ff] font-semibold tabular-nums">${routingConfig.monthlyBudgetCapUsd.toLocaleString("en-US")}/mo</span>
                 </div>
                 <input
                   type="range"

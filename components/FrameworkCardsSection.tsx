@@ -169,7 +169,7 @@ export function FrameworkCardsSection() {
                         onMouseEnter={() => setActiveInfo((prev) => ({ ...prev, [sys.id]: `${node.label}: ${node.info}` }))}
                         onClick={() => setActiveInfo((prev) => ({ ...prev, [sys.id]: `${node.label}: ${node.info}` }))}
                         style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                        className={`absolute -translate-x-1/2 -translate-y-1/2 px-3.5 py-2 rounded-lg font-mono text-[13.5px] font-medium whitespace-nowrap transition-all ${
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg font-mono text-[11px] sm:text-[13.5px] font-medium whitespace-nowrap transition-all ${
                           node.center
                             ? "bg-[#161f34] border-2 border-[#7fc8ff] text-white shadow-[0_0_24px_rgba(127,200,255,0.4)]"
                             : "bg-[#b2deff] text-[#030710] hover:bg-white hover:scale-105 shadow-md"
@@ -278,7 +278,7 @@ export function FrameworkCardsSection() {
                       onMouseEnter={() => setActiveInfo((prev) => ({ ...prev, [fw.id]: `${node.label}: ${node.info}` }))}
                       onClick={() => setActiveInfo((prev) => ({ ...prev, [fw.id]: `${node.label}: ${node.info}` }))}
                       style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 px-3.5 py-1.5 rounded-md font-mono text-[13.5px] font-medium whitespace-nowrap transition-all ${
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 px-2.5 sm:px-3.5 py-1.5 rounded-md font-mono text-[11.5px] sm:text-[13.5px] font-medium whitespace-nowrap transition-all ${
                         node.center
                           ? "bg-[#161f34] border-2 border-[#7fc8ff] text-white shadow-[0_0_20px_rgba(127,200,255,0.35)]"
                           : "bg-[#b2deff] text-[#030710] hover:bg-white hover:scale-105 shadow-md"

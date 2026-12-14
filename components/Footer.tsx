@@ -147,7 +147,7 @@ export function Footer() {
             <li><Link href="/docs/langsmith/govern-overview" className="hover:text-white">Govern Overview</Link></li>
             <li><Link href="/docs/langsmith/agent-registry" className="hover:text-white">Agent Registry</Link></li>
             <li><Link href="/neural-mesh" className="hover:text-white">Neural Mesh Architecture</Link></li>
-            <li><Link href="/neural-mesh#benchmarks" className="hover:text-white">7-Model Benchmark Proof</Link></li>
+            <li><Link href="/neural-mesh#frontier-savings" className="hover:text-white">Frontier Savings Proof</Link></li>
             <li><Link href="/customers" className="hover:text-white">Customer Stories</Link></li>
           </ul>
         </div>

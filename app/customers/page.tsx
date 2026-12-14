@@ -94,8 +94,8 @@ export default function CustomersPage() {
                   </ul>
                 </div>
                 <div className="mt-7 pt-5 border-t border-[#f2faff] flex items-center justify-between">
-                  <Link href="/neural-mesh#benchmarks" className="font-mono text-[14px] font-semibold text-[#006ddd] inline-flex items-center gap-1.5">
-                    Inspect Live Benchmarks <ArrowUpRight className="w-4 h-4" />
+                  <Link href="/neural-mesh#frontier-savings" className="font-mono text-[14px] font-semibold text-[#006ddd] inline-flex items-center gap-1.5">
+                    Inspect Frontier Savings <ArrowUpRight className="w-4 h-4" />
                   </Link>
                   <Link href="/pricing#calculator" className="font-mono text-[14px] text-[#030710]/75 hover:text-[#030710]">
                     Estimate ROI →

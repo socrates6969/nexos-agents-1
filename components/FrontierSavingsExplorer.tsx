@@ -112,7 +112,7 @@ export function FrontierSavingsExplorer({ showFullDetails = false }: { showFullD
   return (
     <section
       id="frontier-savings"
-      className="bg-[#030710] text-[#e5f4ff] py-24 sm:py-28 border-t border-[#2f4b68]/50"
+      className="scroll-mt-32 bg-[#030710] text-[#e5f4ff] py-24 sm:py-28 border-t border-[#2f4b68]/50"
     >
       <div className="max-w-[1340px] mx-auto px-6 space-y-12">
         {/* Header */}
@@ -192,21 +192,21 @@ export function FrontierSavingsExplorer({ showFullDetails = false }: { showFullD
                       <td className="py-4 px-4 font-mono text-[14px] text-[#cce9ff]">
                         ${m.input_per_1m.toFixed(2)} / ${m.output_per_1m.toFixed(2)}
                       </td>
-                      <td className="py-4 px-4 font-mono text-[15px] text-[#d5c3f7]">
-                        ${trad.toLocaleString()}/mo
+                      <td className="py-4 px-4 font-mono text-[15px] text-[#d5c3f7] tabular-nums">
+                        ${trad.toLocaleString("en-US")}/mo
                       </td>
-                      <td className="py-4 px-4 font-mono text-[15px] text-[#7fc8ff]">
-                        ${cold.toLocaleString()}/mo
+                      <td className="py-4 px-4 font-mono text-[15px] text-[#7fc8ff] tabular-nums">
+                        ${cold.toLocaleString("en-US")}/mo
                       </td>
-                      <td className="py-4 px-4 font-mono text-[16px] font-semibold text-[#a6f4c5]">
-                        ${routed.toLocaleString()}/mo
+                      <td className="py-4 px-4 font-mono text-[16px] font-semibold text-[#a6f4c5] tabular-nums">
+                        ${routed.toLocaleString("en-US")}/mo
                       </td>
-                      <td className="py-4 pl-4 text-right">
+                      <td className="py-4 pl-4 text-right tabular-nums">
                         <div className="font-mono text-[16px] font-bold text-[#a6f4c5]">
                           -{m.per_1m_runs.mesh_plus_routing_savings_pct}%
                         </div>
                         <div className="font-mono text-[12px] text-[#cce9ff]/70">
-                          Save ${savedUsd.toLocaleString()}/mo
+                          Save ${savedUsd.toLocaleString("en-US")}/mo
                         </div>
                       </td>
                     </tr>

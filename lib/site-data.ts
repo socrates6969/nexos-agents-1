@@ -47,7 +47,7 @@ export const PRODUCTS: Record<string, ProductSpec> = {
     subheadline:
       "Nexos Engine finds production agent issues automatically, runs continuous red teaming, writes verified prompt and code fixes, and evolves Neural Mesh synapses without catastrophic forgetting.",
     primaryCta: { label: "Get started", href: "/docs/langsmith/engine" },
-    secondaryCta: { label: "See 7-model proof", href: "/neural-mesh#benchmarks" },
+    secondaryCta: { label: "See 7-model proof", href: "/neural-mesh#frontier-savings" },
     diagramType: "engine",
     neuralMeshEdge: {
       title: "Beyond Reactive PR Fixes: Anticipatory Causal Hazard Prevention",
@@ -206,7 +206,7 @@ export const runSupportAgent = traceable(
     subheadline:
       "Evaluate prompts, models, and agent harnesses offline in CI and online in production with pairwise experiments, annotation queues, deterministic verifiers, and Hebbwise prequential tournaments.",
     primaryCta: { label: "Explore eval docs", href: "/docs/langsmith/evaluation" },
-    secondaryCta: { label: "Live 7-model evals", href: "/neural-mesh#benchmarks" },
+    secondaryCta: { label: "Live 7-model evals", href: "/neural-mesh#frontier-savings" },
     diagramType: "evaluation",
     neuralMeshEdge: {
       title: "Evaluations That Automatically Make Your Agents Smarter",
@@ -1007,7 +1007,7 @@ summary = evaluate(
 assert summary["pass_rate"] >= 0.95`,
     related: [
       { label: "Evaluation Product", href: "/langsmith/evaluation" },
-      { label: "7-Model Benchmark Proof", href: "/neural-mesh#benchmarks" },
+      { label: "7-Model Benchmark Proof", href: "/neural-mesh#frontier-savings" },
     ],
   },
   "langsmith/engine": {

@@ -231,3 +231,18 @@ body {
 .animate-marquee-right:hover {
   animation-play-state: paused;
 }
+
+/* Crisp Nexos cobalt pagination bullets for Swiper customer carousel */
+.nexos-swiper-dots .swiper-pagination-bullet {
+  width: 8px;
+  height: 8px;
+  background: #94a3b8;
+  opacity: 0.65;
+  transition: all 0.25s ease;
+}
+.nexos-swiper-dots .swiper-pagination-bullet-active {
+  width: 24px;
+  border-radius: 999px;
+  background: #006ddd !important;
+  opacity: 1;
+}

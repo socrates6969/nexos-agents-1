@@ -201,7 +201,7 @@ export default function HiveMindPage() {
       </section>
 
       {/* INTERACTIVE QUEEN DECOMPOSITION + QUADRATIC VOTING SIMULATOR */}
-      <section id="quadratic-sim" className="bg-[#080d18] text-[#e5f4ff] py-20 border-b border-[#2f4b68]/50">
+      <section id="quadratic-sim" className="scroll-mt-32 bg-[#080d18] text-[#e5f4ff] py-20 border-b border-[#2f4b68]/50">
         <div className="max-w-[1340px] mx-auto px-6 space-y-10">
           {/* Part A: Queen Decomposition */}
           <div className="space-y-5">
@@ -369,14 +369,14 @@ export default function HiveMindPage() {
                 onClick={() => setLang("python")}
                 className={`px-4 py-2 rounded-md ${lang === "python" ? "bg-[#030710] text-white font-semibold" : "text-[#030710]/70"}`}
               >
-                Python (`nexos-sdk`)
+                Python (nexos-sdk)
               </button>
               <button
                 type="button"
                 onClick={() => setLang("typescript")}
                 className={`px-4 py-2 rounded-md ${lang === "typescript" ? "bg-[#030710] text-white font-semibold" : "text-[#030710]/70"}`}
               >
-                TypeScript (`@nexos/sdk`)
+                TypeScript (@nexos/sdk)
               </button>
             </div>
           </div>

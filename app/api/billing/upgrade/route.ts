@@ -17,13 +17,13 @@ export async function POST(req: Request) {
     const body = await req.json();
     const targetPlan = String(body.plan || "growth") as Exclude<PlanTier, "free_locked">;
     const billingCycle = body.billingCycle === "monthly" ? "monthly" : "annual";
-    const seats = Math.max(1, Math.min(200, Number(body.seats || PLAN_CATALOG[targetPlan]?.includedSeats || 3)));
-
     if (!(targetPlan in PLAN_CATALOG)) {
       return NextResponse.json({ error: "Unknown subscription plan." }, { status: 400 });
     }
 
     const planSpec = PLAN_CATALOG[targetPlan];
+    const minSeats = planSpec.perSeat ? planSpec.includedSeats : 1;
+    const seats = Math.max(minSeats, Math.min(200, Number(body.seats || planSpec.includedSeats || minSeats)));
     const unitPrice = billingCycle === "annual" ? planSpec.annualMonthlyUsd : planSpec.monthlyPriceUsd;
     const monthlyTotal = planSpec.perSeat ? unitPrice * seats : unitPrice;
     const chargedNowUsd = billingCycle === "annual" ? monthlyTotal * 12 : monthlyTotal;

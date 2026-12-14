@@ -141,7 +141,7 @@ export default function NeuralMeshPage() {
       <FrontierSavingsExplorer showFullDetails={true} />
 
       {/* CUSTOM DOMAIN-TRAINED SELF-EVOLVING AGENT FACTORY (#f2faff light band) */}
-      <section id="trainer" data-light-bg="true" className="bg-[#f2faff] text-[#030710] py-24 border-t border-[#dae1e6]">
+      <section id="trainer" data-light-bg="true" className="scroll-mt-32 bg-[#f2faff] text-[#030710] py-24 border-t border-[#dae1e6]">
         <div className="max-w-[1340px] mx-auto px-6 space-y-12">
           <div className="max-w-3xl">
             <div className="font-mono text-[13.5px] uppercase tracking-widest text-[#006ddd] font-semibold">

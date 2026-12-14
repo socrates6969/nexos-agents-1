@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { UserPlus, ArrowRight } from "lucide-react";
+import { UserPlus, ArrowRight, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+
+const PLAN_NAMES: Record<string, string> = {
+  builder: "Builder ($63/mo annual · $79/mo monthly)",
+  growth: "Growth Team ($119/seat annual · $149/seat monthly)",
+  scale: "Scale ($399/mo annual · $499/mo monthly)",
+  enterprise: "Enterprise ($2,360/mo annual · $2,950/mo monthly)",
+};
 
 export default function SignupPage() {
   const router = useRouter();
@@ -13,8 +20,18 @@ export default function SignupPage() {
   const [orgName, setOrgName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [selectedCycle, setSelectedCycle] = useState<string>("annual");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const p = params.get("plan");
+    const c = params.get("cycle");
+    if (p && p in PLAN_NAMES) setSelectedPlan(p);
+    if (c === "monthly" || c === "annual") setSelectedCycle(c);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +49,11 @@ export default function SignupPage() {
       return;
     }
     await refresh();
-    router.push("/pricing");
+    if (selectedPlan) {
+      router.push(`/pricing?activate=${selectedPlan}&cycle=${selectedCycle}`);
+    } else {
+      router.push("/pricing");
+    }
   };
 
   return (
@@ -44,9 +65,19 @@ export default function SignupPage() {
           </div>
           <h1 className="font-display text-[34px] font-light text-white">Get started with Nexos</h1>
           <p className="text-[15px] text-[#cce9ff]/75 mt-1">
-            Create your account, pick your plan, and start saving up to 89.1% on Gemini 4 &amp; Claude 5.5 agent bills.
+            Create your account, activate your plan, and start saving up to 89.1% on Gemini 4 &amp; Claude 5.5 agent bills.
           </p>
         </div>
+
+        {selectedPlan && (
+          <div className="rounded-xl bg-[#006ddd]/15 border border-[#7fc8ff]/50 px-4 py-3 flex items-start gap-2.5">
+            <Sparkles className="w-4 h-4 text-[#7fc8ff] shrink-0 mt-0.5" />
+            <div className="font-mono text-[12.5px] text-[#e5f4ff]">
+              <div className="text-[#7fc8ff] font-semibold uppercase">Selected Plan</div>
+              <div>{PLAN_NAMES[selectedPlan]}</div>
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="rounded-lg bg-[#b42318]/20 border border-[#b42318] px-4 py-3 font-mono text-[13px] text-[#fda29b]">
@@ -101,7 +132,12 @@ export default function SignupPage() {
             />
           </div>
           <button type="submit" disabled={submitting} className="btn-primary-dark w-full !py-3.5">
-            {submitting ? "Creating workspace..." : "Create Account & Choose Plan"} <ArrowRight className="w-4 h-4" />
+            {submitting
+              ? "Creating workspace..."
+              : selectedPlan
+              ? `Create Account & Activate ${selectedPlan.toUpperCase()}`
+              : "Create Account & Choose Plan"}{" "}
+            <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 

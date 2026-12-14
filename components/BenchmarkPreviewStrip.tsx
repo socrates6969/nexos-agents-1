@@ -129,7 +129,7 @@ export function BenchmarkPreviewStrip({ fullDetail = false }: { fullDetail?: boo
                     <div key={r.label}>
                       <div className="flex justify-between font-mono text-[13.5px] mb-1.5">
                         <span className="text-[#cce9ff]/85">{r.label}</span>
-                        <span className="text-white font-semibold">{r.val.toLocaleString()} tok</span>
+                        <span className="text-white font-semibold">{r.val.toLocaleString("en-US")} tok</span>
                       </div>
                       <div className="h-3 rounded-full bg-[#161f34] overflow-hidden">
                         <div
@@ -169,7 +169,7 @@ export function BenchmarkPreviewStrip({ fullDetail = false }: { fullDetail?: boo
                     <div key={r.label}>
                       <div className="flex justify-between font-mono text-[13.5px] mb-1.5">
                         <span className="text-[#cce9ff]/85">{r.label}</span>
-                        <span className="text-white font-semibold">{Math.round(r.val).toLocaleString()} ms</span>
+                        <span className="text-white font-semibold">{Math.round(r.val).toLocaleString("en-US")} ms</span>
                       </div>
                       <div className="h-3 rounded-full bg-[#161f34] overflow-hidden">
                         <div

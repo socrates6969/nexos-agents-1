@@ -136,10 +136,10 @@ export function PaywallGate({
   }
 
   const planLabels: Record<Exclude<PlanTier, "free_locked">, { name: string; price: string }> = {
-    builder: { name: "Builder", price: "$79/mo ($63/mo annual)" },
-    growth: { name: "Growth Team", price: "$149/seat/mo ($119/seat annual)" },
-    scale: { name: "Scale Business", price: "$499/mo + $129/seat" },
-    enterprise: { name: "Enterprise Sovereign", price: "$2,950/mo" },
+    builder: { name: "Builder", price: "$63/mo billed annually · $79/mo monthly" },
+    growth: { name: "Growth Team", price: "$119/seat billed annually · $149/seat monthly" },
+    scale: { name: "Scale", price: "$399/mo billed annually · $499/mo monthly" },
+    enterprise: { name: "Enterprise", price: "$2,360/mo billed annually · $2,950/mo monthly" },
   };
   const target = planLabels[requiredPlan];
 
