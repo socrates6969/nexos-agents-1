@@ -21,6 +21,7 @@ import {
   Layers,
   Lock,
   Minus,
+  PlugZap,
   Plus,
   Search,
   Shield,
@@ -36,6 +37,7 @@ import {
   X,
 } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { LlmProvidersPanel } from "@/components/dashboard/LlmProvidersPanel";
 import {
   BUILT_IN_CAPABILITIES,
   MCP_ENFORCEABLE_TOOLS,
@@ -50,7 +52,7 @@ import {
   type WorkspaceMember,
 } from "@/lib/platform-types";
 
-type ActiveTab = "tiers" | "members" | "capabilities" | "keys";
+type ActiveTab = "tiers" | "members" | "capabilities" | "keys" | "llm_providers";
 type OverrideTriState = "inherit" | "allow" | "deny";
 
 const CLIENT_HINT_PRESETS = ["Antigravity IDE", "Cursor", "GitHub Actions", "Python SDK"];
@@ -384,6 +386,10 @@ export default function DashboardKeysPage() {
   const activeMembersCount = useMemo(
     () => data.members.filter((m) => m.status === "active").length,
     [data.members]
+  );
+  const connectedProvidersCount = useMemo(
+    () => data.llmProviders.filter((p) => p.enabled).length,
+    [data.llmProviders]
   );
 
   const memberCountByTier = useMemo(() => {
@@ -1413,37 +1419,48 @@ export default function DashboardKeysPage() {
       </section>
 
       {/* =====================================================================
-          3. CLEAN 4-TAB NAVIGATION BAR
+          3. CLEAN 5-TAB NAVIGATION BAR
       ====================================================================== */}
       <nav
-        aria-label="RBAC & API Keys Sections"
-        className="dash-card p-1.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5"
+        aria-label="RBAC, API Keys & LLM Providers Sections"
+        className="dash-card p-1.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-1.5"
       >
         {(
           [
             {
               id: "tiers" as ActiveTab,
               label: "Permission Tiers & Matrix",
+              hint: undefined,
               count: data.permissionTiers.length,
               icon: Layers,
             },
             {
               id: "members" as ActiveTab,
               label: "Custom Team Members",
+              hint: undefined,
               count: data.members.length,
               icon: Users,
             },
             {
               id: "capabilities" as ActiveTab,
               label: "Custom Capabilities",
+              hint: undefined,
               count: data.customCapabilities.length,
               icon: SlidersHorizontal,
             },
             {
               id: "keys" as ActiveTab,
               label: "Scoped API Keys",
+              hint: undefined,
               count: activeKeysCount,
               icon: KeyRound,
+            },
+            {
+              id: "llm_providers" as ActiveTab,
+              label: "LLM Providers",
+              hint: "Gemini · Claude · Codex",
+              count: connectedProvidersCount,
+              icon: PlugZap,
             },
           ] as const
         ).map((tab) => {
@@ -1470,9 +1487,16 @@ export default function DashboardKeysPage() {
                     }
               }
             >
-              <span className="inline-flex items-center gap-2 truncate">
+              <span className="inline-flex items-center gap-2 min-w-0">
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                <span className="min-w-0 text-left">
+                  <span className="block truncate leading-tight">{tab.label}</span>
+                  {tab.hint && (
+                    <span className="block truncate text-[10px] font-normal dash-text-subtle leading-tight mt-0.5">
+                      {tab.hint}
+                    </span>
+                  )}
+                </span>
               </span>
               <span
                 className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums shrink-0"
@@ -4053,6 +4077,15 @@ export default function DashboardKeysPage() {
               })
             )}
           </div>
+        </section>
+      )}
+
+      {/* =====================================================================
+          TAB 5: BYOK LLM PROVIDERS (GEMINI, CLAUDE, OPENAI / CODEX, GROK & MORE)
+      ====================================================================== */}
+      {activeTab === "llm_providers" && (
+        <section aria-label="Connected LLM Providers">
+          <LlmProvidersPanel />
         </section>
       )}
     </div>

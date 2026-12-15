@@ -4,6 +4,7 @@
 >
 > - **Hosted Cloud MCP Endpoint:** `https://nexos-agents-1.vercel.app/api/mcp`
 > - **Protocol Version:** `2025-03-26` (Streamable HTTP · JSON-RPC 2.0 · `nexos-cloud-mcp v2.3.0`)
+> - **Live MCP Surface:** `21` JSON-RPC 2.0 Tools · `7` Resources · `3` Core Prompts + Dynamic Per-Agent `run_<slug>` Prompts
 > - **SDKs:** `@nexos/sdk v3.0.0` (TypeScript) & `nexos-sdk v3.0.0` (Python — zero external dependencies)
 > - **Neural Mesh Inventory:** `1,541` Rust & Python programs (`277` Rust, `1,265` Python; `88` outside-`src`, `136` `src/` root, `250` `src/bin`, `74` `src/*` subfolders + Hebbwise/KAN router)
 
@@ -18,6 +19,7 @@
 5. [Neural Mesh (1,541 Programs) & Hebbwise CLI Commands](#5-neural-mesh-1541-programs--hebbwise-cli-commands)
 6. [5-Tier RBAC Permissions & Multi-Key Governance Commands](#6-5-tier-rbac-permissions--multi-key-governance-commands)
 7. [Dashboard Control Plane, ZIP Code Export & Legal / Engram Management](#7-dashboard-control-plane-zip-code-export--legal--engram-management)
+8. [Live Swarm Streaming, Dynamic Editor Slash Commands, 5 New MCP Tools (21 Total) & BYOK LLM APIs](#8-live-swarm-streaming-dynamic-editor-slash-commands-5-new-mcp-tools-21-total--byok-llm-apis)
 
 ---
 
@@ -868,3 +870,227 @@ nexos memory purge --workspace "$NEXOS_WORKSPACE_ID" --confirm
 ```
 
 > **Sovereign Data Guarantee:** Customer source code, SOP corpora, and Cognitive Engrams are isolated per workspace ABAC namespace and are never used to train third-party foundation models.
+
+---
+
+## 8. Live Swarm Streaming, Dynamic Editor Slash Commands, 5 New MCP Tools (21 Total) & BYOK LLM APIs
+
+### 8.1 The 5 Newly Added Cloud MCP Tools (21 Live MCP Tools Total)
+
+Alongside the original 16 Cloud MCP tools in Section 2, `nexos-cloud-mcp v2.3.0` exposes **5 additional live tools** (**21 live MCP tools total**) for launching dashboard-created agents by slash slug, streaming live swarm worker steps & USD costs, bidirectional dashboard steering, inspecting BYOK LLM connections, and auditing custom RBAC tiers:
+
+| # | Exact MCP Tool Name | Required Arguments | Optional Arguments | Min RBAC Role | Purpose |
+|---|---|---|---|---|---|
+| 17 | `nexos_list_permissions` | *(none)* | *(none)* | Viewer+ | Inspect workspace custom permission tiers, custom capabilities, MCP tool gates, and team roster |
+| 18 | `nexos_run_agent` | `task` | `command`, `agent_id`, `origin_editor`, `preferred_provider`, `execute_with_connected_llm` | **Operator+** (`chatAndInvokeAgents`) | Launch any dashboard Agent, Swarm, or Hive-Mind by `/nexos:<slug>`, name, or ID, create a live tracked run, and optionally execute via a linked BYOK LLM API |
+| 19 | `nexos_swarm_report_step` | `run_id`, `worker_name`, `action` | `detail`, `model`, `worker_status`, `run_status`, `prompt_tokens`, `completion_tokens`, `cost_usd`, `saved_usd`, `engram_hit` | Viewer+ | Stream real-time worker progress, status, token counts, and USD cost/savings directly to the Nexos Dashboard |
+| 20 | `nexos_swarm_communicate` | *(none)* | `run_id`, `reply`, `worker_name` | Viewer+ | Bidirectional live bridge: pull user steering messages, pause/resume commands, and approvals from the Dashboard, and optionally post a worker reply back |
+| 21 | `nexos_list_llm_providers` | *(none)* | *(none)* | Viewer+ | Check which BYOK LLM provider APIs are connected, enabled, and verified in your workspace (raw keys are never returned) |
+
+#### Copy-Paste JSON-RPC 2.0 Payloads (Tools #17–#21)
+
+```json
+// 17. nexos_list_permissions
+{
+  "jsonrpc": "2.0",
+  "id": 117,
+  "method": "tools/call",
+  "params": { "name": "nexos_list_permissions", "arguments": {} }
+}
+```
+
+```json
+// 18. nexos_run_agent (RBAC: Operator+)
+{
+  "jsonrpc": "2.0",
+  "id": 118,
+  "method": "tools/call",
+  "params": {
+    "name": "nexos_run_agent",
+    "arguments": {
+      "command": "full-stack-product-swarm",
+      "origin_editor": "Antigravity",
+      "task": "Audit checkout webhook idempotency and patch race conditions",
+      "preferred_provider": "gemini",
+      "execute_with_connected_llm": true
+    }
+  }
+}
+```
+
+```json
+// 19. nexos_swarm_report_step
+{
+  "jsonrpc": "2.0",
+  "id": 119,
+  "method": "tools/call",
+  "params": {
+    "name": "nexos_swarm_report_step",
+    "arguments": {
+      "run_id": "run_8f12ab90",
+      "worker_name": "Security Auditor",
+      "action": "Verified Stripe webhook signature check & replay protection",
+      "detail": "Added timing-safe HMAC verification and deterministic idempotency index.",
+      "model": "claude-sonnet-4-20250514",
+      "worker_status": "working",
+      "run_status": "running",
+      "prompt_tokens": 640,
+      "completion_tokens": 310,
+      "cost_usd": 0.0066,
+      "saved_usd": 0.0412,
+      "engram_hit": false
+    }
+  }
+}
+```
+
+```json
+// 20. nexos_swarm_communicate
+{
+  "jsonrpc": "2.0",
+  "id": 120,
+  "method": "tools/call",
+  "params": {
+    "name": "nexos_swarm_communicate",
+    "arguments": {
+      "run_id": "run_8f12ab90",
+      "worker_name": "Queen Coordinator",
+      "reply": "Received steering instruction — switching Worker 2 to Gemini 2.5 Flash for test generation."
+    }
+  }
+}
+```
+
+```json
+// 21. nexos_list_llm_providers
+{
+  "jsonrpc": "2.0",
+  "id": 121,
+  "method": "tools/call",
+  "params": { "name": "nexos_list_llm_providers", "arguments": {} }
+}
+```
+
+### 8.2 The 3 New Cloud MCP Resources (7 Live Resources Total)
+
+In addition to `nexos://agents`, `nexos://shared-memory`, `nexos://approvals`, and `nexos://neural-mesh-programs`, Cloud MCP now serves **3 new JSON resources** (**7 live resources total**):
+
+| URI | Purpose |
+|---|---|
+| `nexos://permissions` | Live workspace RBAC permission tiers, custom capabilities, MCP tool gates, and team members |
+| `nexos://swarm-runs` | Every active and recent editor-started swarm run with worker statuses, step logs, tokens, and real-time USD cost |
+| `nexos://llm-providers` | Status, default models, call counts, spend, and verification state of connected BYOK LLM providers (secrets masked) |
+
+```bash
+# Read live swarm runs & real-time costs
+curl -sS -X POST "$NEXOS_MCP_URL" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $NEXOS_API_KEY" \
+  -d '{"jsonrpc":"2.0","id":203,"method":"resources/read","params":{"uri":"nexos://swarm-runs"}}'
+
+# Read connected BYOK LLM providers
+curl -sS -X POST "$NEXOS_MCP_URL" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $NEXOS_API_KEY" \
+  -d '{"jsonrpc":"2.0","id":204,"method":"resources/read","params":{"uri":"nexos://llm-providers"}}'
+
+# Read custom RBAC permission tiers & capabilities
+curl -sS -X POST "$NEXOS_MCP_URL" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $NEXOS_API_KEY" \
+  -d '{"jsonrpc":"2.0","id":205,"method":"resources/read","params":{"uri":"nexos://permissions"}}'
+```
+
+### 8.3 Dynamic Per-Agent Editor Slash Commands & MCP `prompts/list`
+
+Every Agent, Swarm, or Hive-Mind deployed in **Dashboard → Build Studio** automatically receives a deterministic command slug (`<slug>`, e.g. `full-stack-product-swarm`), a dedicated editor slash command, a live MCP prompt, and pre-wired editor command files inside every downloaded ZIP bundle:
+
+| Surface | Format / File Path | How It Works |
+|---|---|---|
+| **Dedicated Editor Slash Command** | `/nexos:<slug>` | Copy in 1 click from **Build Studio → Train & Code Export** and run directly in your AI editor |
+| **Dynamic Cloud MCP Prompt** | `run_<slug_with_underscores>` | Automatically listed by `prompts/list` (alongside core prompts `orchestrate_nexos_swarm`, `nexos_swarm`, and `nexos_hive`) and hydrated via `prompts/get` with `{ "task": "..." }` |
+| **Direct MCP Tool Invocation** | `nexos_run_agent({ "command": "<slug>", "origin_editor": "Antigravity", "task": "..." })` | Works in any MCP client (Antigravity, Cursor, Claude Code, Codex, VS Code) without extra local files |
+| **Antigravity Command (ZIP)** | `.antigravity/commands/<slug>.md` | Drop into your repo to expose `/<slug>` in Antigravity with live dashboard streaming instructions |
+| **Claude Code Command (ZIP)** | `.claude/commands/<slug>.md` | Native Claude Code project slash command wired to `nexos_run_agent` + `nexos_swarm_report_step` |
+| **Cursor Rule (ZIP)** | `.cursor/rules/<slug>.mdc` | Cursor `.mdc` rule that binds `/<slug>` to `nexos_run_agent(origin_editor="Cursor")` and `nexos_swarm_communicate` |
+
+```bash
+# Discover all core + dynamic per-agent MCP prompts for your authenticated workspace
+curl -sS -X POST "$NEXOS_MCP_URL" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $NEXOS_API_KEY" \
+  -d '{"jsonrpc":"2.0","id":206,"method":"prompts/list","params":{}}'
+
+# Hydrate a dynamic per-agent prompt (e.g. run_full_stack_product_swarm)
+curl -sS -X POST "$NEXOS_MCP_URL" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $NEXOS_API_KEY" \
+  -d '{"jsonrpc":"2.0","id":207,"method":"prompts/get","params":{"name":"run_full_stack_product_swarm","arguments":{"task":"Harden billing webhooks and add regression tests"}}}'
+```
+
+### 8.4 Connecting BYOK LLM Provider APIs
+
+Link your own provider API keys in **Dashboard → Connect Editors & LLMs (`/dashboard/setup#llm-providers`)** or via `POST /api/dashboard/state` to execute live turns from **Real-Time Chat**, **Live Swarm Steering**, and **`nexos_run_agent`** with automatic per-token cost tracking and flagship savings attribution:
+
+| Provider ID | Provider Name | Key Prefix | Default Model | Default Base URL |
+|---|---|---|---|---|
+| `gemini` | Google Gemini API | `AIza...` | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta` |
+| `anthropic` | Anthropic Claude API | `sk-ant-...` | `claude-sonnet-4-20250514` | `https://api.anthropic.com/v1` |
+| `openai` | OpenAI & Codex API | `sk-proj-...` / `sk-...` | `gpt-4o-mini` (`codex-mini-latest`, `gpt-4o`, `o3-mini`) | `https://api.openai.com/v1` |
+| `xai` | xAI Grok API | `xai-...` | `grok-3-mini` | `https://api.x.ai/v1` |
+| `deepseek` | DeepSeek API | `sk-...` | `deepseek-chat` | `https://api.deepseek.com/v1` |
+| `openrouter` | OpenRouter Gateway | `sk-or-v1-...` | `google/gemini-2.5-flash` | `https://openrouter.ai/api/v1` |
+| `ollama` | Local Ollama / OpenAI-Compatible | *(Optional)* | `qwen2.5-coder:14b` | `http://127.0.0.1:11434/v1` |
+
+```bash
+# 1. Connect & live-verify a BYOK LLM provider (e.g., Google Gemini API)
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"connect_llm_provider","providerId":"gemini","apiKey":"AIza...","defaultModel":"gemini-2.5-flash","verifyNow":true}'
+
+# 2. Re-test an already linked provider connection
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"test_llm_provider","providerId":"gemini"}'
+
+# 3. Enable/disable or remove a connected provider
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"toggle_llm_provider","providerId":"gemini"}'
+
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"remove_llm_provider","providerId":"gemini"}'
+
+# 4. Route a Real-Time Chat turn through a specific linked provider (or omit for Auto Neural Mesh Routing)
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"send_chat","agentId":"neural-mesh","content":"Summarize open security hazards","preferredProvider":"anthropic"}'
+```
+
+### 8.5 Live Real-Time Swarm Cost, Activity Streaming & Bidirectional Steering
+
+When an editor launches a swarm via `nexos_run_agent` or `nexos_swarm_dispatch` (or from the Dashboard via `start_swarm_run`), the Dashboard automatically switches to a **4-second real-time telemetry cadence** and displays every active worker's task, status, prompt/completion tokens, live USD spend, and savings vs. static flagship baselines:
+
+1. **Launch:** Editor calls `nexos_run_agent` or `nexos_swarm_dispatch` → receives `run_id` (e.g. `run_8f12ab90`).
+2. **Stream Steps & Costs:** Each worker calls `nexos_swarm_report_step(run_id, worker_name, action, model, prompt_tokens, completion_tokens, cost_usd, saved_usd)` → Dashboard updates live cost ledgers & step feeds immediately.
+3. **Steer & Communicate in Real Time:**
+   - From **Dashboard → Approvals & Chat**, select the live `run_...` under **Live Active Swarms (Connected via MCP)**, choose `Auto (Neural Mesh Routed)` or any linked BYOK provider, and send a steering command (`steer_swarm_run`).
+   - From the editor swarm, poll `nexos_swarm_communicate(run_id)` to pull unread steering messages, pause/resume state, and resolved approvals — or pass `reply` to stream a live response back into the Dashboard chat thread.
+
+```bash
+# Start a tracked swarm run directly from the Dashboard API
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"start_swarm_run","agentId":"<AGENT_ID>","objective":"Audit API routes and add integration tests","preferredProvider":"openai"}'
+
+# Steer an active editor-started swarm in real time (delivered via nexos_swarm_communicate)
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"steer_swarm_run","runId":"run_8f12ab90","message":"Prioritize webhook replay tests before UI changes","preferredProvider":"gemini"}'
+
+# Pause, resume, or complete an active swarm run from the Dashboard
+curl -sS -X POST "$NEXOS_API_URL/api/dashboard/state" \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"action":"control_swarm_run","runId":"run_8f12ab90","command":"pause"}'
+```

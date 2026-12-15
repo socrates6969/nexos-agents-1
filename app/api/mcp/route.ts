@@ -1,8 +1,10 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
+  appendSwarmRunStep,
   checkMcpToolCustomGates,
   computeEntitlements,
+  createLiveSwarmRun,
   ensureWorkspaceDefaults,
   findUserAndKeyByApiKey,
   findWorkspaceTier,
@@ -12,13 +14,23 @@ import {
   hasRolePermission,
   recordLiveTelemetry,
   runNeuralMeshEngine,
+  toPublicLlmProviders,
   updateUser,
   type StoredUser,
   type UserAgentRecord,
 } from "@/lib/auth-server";
+import { invokeConnectedLlm } from "@/lib/llm-provider-client";
 import { NEURAL_MESH_MANIFEST, searchNeuralMeshPrograms } from "@/lib/neural-mesh-catalog";
 import { recommendTrainingPacks } from "@/lib/training-packs";
-import type { ApprovalRequest, PermissionRole } from "@/lib/platform-types";
+import {
+  buildAgentCommandSlug,
+  buildAgentPromptName,
+  LLM_PROVIDER_CATALOG,
+  type ApprovalRequest,
+  type LlmProviderId,
+  type PermissionRole,
+  type SwarmTopology,
+} from "@/lib/platform-types";
 
 const PROTOCOL_VERSION = "2025-03-26";
 const SERVER_INFO = {
@@ -61,6 +73,18 @@ const MCP_RESOURCES = [
     uri: "nexos://permissions",
     name: "Nexos Custom Permission Tiers, Capabilities & Team Roster",
     description: "Live workspace RBAC permission tiers, custom capabilities, MCP tool gates, and team members.",
+    mimeType: "application/json",
+  },
+  {
+    uri: "nexos://swarm-runs",
+    name: "Nexos Live Active Swarm Runs & Real-Time Costs",
+    description: "Every live swarm, hive-mind, and agent run streaming from connected editors with worker status, token counts, and USD cost.",
+    mimeType: "application/json",
+  },
+  {
+    uri: "nexos://llm-providers",
+    name: "Nexos Connected BYOK LLM Providers (Gemini, Claude, Codex, Grok)",
+    description: "Status, default models, and verification state of your workspace's linked LLM API keys (raw secrets are never exposed).",
     mimeType: "application/json",
   },
 ];
@@ -274,18 +298,108 @@ const MCP_TOOLS = [
       "Inspect your workspace's custom permission tiers, custom capabilities, MCP tool gates, and custom team members.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
+  {
+    name: "nexos_run_agent",
+    description:
+      "Launch any agent, swarm, or hive-mind you created on the Nexos Web Dashboard directly from your LLM editor using its dedicated command slug, name, or agent_id. Streams live worker activity & cost to the Nexos Dashboard and optionally executes using your connected Gemini/Claude/Codex API key.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        command: { type: "string", description: "Dedicated agent command slug (e.g. 'finops-billing-reconciliation-swarm') or agent name." },
+        agent_id: { type: "string", description: "Optional explicit agent ID from nexos_list_agents." },
+        task: { type: "string", description: "The prompt or mission for this dashboard-created agent/swarm/hive-mind." },
+        origin_editor: { type: "string", description: "Editor name (e.g. 'Antigravity', 'Cursor', 'Claude Code', 'Codex', 'VS Code')." },
+        preferred_provider: { type: "string", description: "Optional connected LLM provider ('gemini', 'anthropic', 'openai', 'xai', 'deepseek', 'openrouter', 'ollama')." },
+        execute_with_connected_llm: { type: "boolean", description: "When true, immediately execute a turn using the workspace's connected BYOK LLM API key." },
+      },
+      required: ["task"],
+    },
+  },
+  {
+    name: "nexos_swarm_report_step",
+    description:
+      "Stream a live worker progress step, status, token count, and dollar cost from an editor-started swarm directly to the Nexos Web Dashboard in real time.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string", description: "Live swarm run ID returned by nexos_swarm_dispatch or nexos_run_agent." },
+        worker_name: { type: "string", description: "Name of the specialist worker reporting progress." },
+        action: { type: "string", description: "Short headline of what this worker is doing right now." },
+        detail: { type: "string", description: "Detailed findings, file edits, or verification output." },
+        model: { type: "string", description: "LLM model used for this step (e.g. 'gemini-2.5-flash', 'claude-sonnet-4', 'gpt-5-3-codex')." },
+        worker_status: { type: "string", enum: ["working", "waiting", "paused", "completed", "blocked"] },
+        run_status: { type: "string", enum: ["running", "paused", "completed", "awaiting_approval"] },
+        prompt_tokens: { type: "number" },
+        completion_tokens: { type: "number" },
+        cost_usd: { type: "number" },
+        saved_usd: { type: "number" },
+        engram_hit: { type: "boolean" },
+      },
+      required: ["run_id", "worker_name", "action"],
+    },
+  },
+  {
+    name: "nexos_swarm_communicate",
+    description:
+      "Bidirectional real-time communication channel between a running editor swarm and the Nexos Web Dashboard: read live user steering messages, pause/resume commands, and approvals from the dashboard, and optionally post an agent reply back.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string", description: "Active swarm run ID (defaults to latest running swarm)." },
+        reply: { type: "string", description: "Optional live message from the swarm back to the Nexos Dashboard user." },
+        worker_name: { type: "string", description: "Worker posting the reply." },
+      },
+    },
+  },
+  {
+    name: "nexos_list_llm_providers",
+    description:
+      "Check which BYOK LLM provider API keys (Gemini, Claude, OpenAI/Codex, Grok, DeepSeek, OpenRouter, Ollama) are connected and verified in your Nexos workspace.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
 ];
 
-const MCP_PROMPTS = [
+const STATIC_MCP_PROMPTS = [
   {
     name: "orchestrate_nexos_swarm",
-    description: "Bootstrap a cost-optimized Nexos Swarm / Hive-Mind with Neural Mesh engram recall, hazard prediction, and dashboard approvals.",
+    description: "Bootstrap a cost-optimized Nexos Swarm / Hive-Mind with Neural Mesh engram recall, hazard prediction, and live dashboard streaming.",
     arguments: [
       { name: "objective", description: "Engineering or business mission.", required: true },
       { name: "workers", description: "Parallel workers (default 5).", required: false },
     ],
   },
+  {
+    name: "nexos_swarm",
+    description: "Start a live Nexos Neural Mesh Swarm in your editor that streams real-time worker activity, cost, and bidirectional chat to the Nexos Dashboard.",
+    arguments: [
+      { name: "objective", description: "Mission for the swarm.", required: true },
+      { name: "workers", description: "Number of parallel workers (default 5).", required: false },
+    ],
+  },
+  {
+    name: "nexos_hive",
+    description: "Start a Queen-Worker Quadratic Voting Hive-Mind connected to your Nexos Dashboard and BYOK LLM providers.",
+    arguments: [
+      { name: "objective", description: "Complex architecture or audit goal.", required: true },
+    ],
+  },
 ];
+
+function buildDynamicMcpPrompts(user: StoredUser | null) {
+  if (!user) return STATIC_MCP_PROMPTS;
+  ensureWorkspaceDefaults(user);
+  const agentPrompts = user.agents.map((ag) => {
+    const slug = buildAgentCommandSlug(ag.name);
+    return {
+      name: buildAgentPromptName(ag.name),
+      description: `Run your Nexos Dashboard ${ag.architecture} "${ag.name}" (command /nexos:${slug}) with live dashboard telemetry & cost tracking.`,
+      arguments: [
+        { name: "task", description: `Task or instruction for ${ag.name}.`, required: true },
+      ],
+    };
+  });
+  return [...STATIC_MCP_PROMPTS, ...agentPrompts];
+}
 
 async function resolveMcpAuth(
   req: Request
@@ -325,12 +439,12 @@ function routePromptAcrossFrontier(user: StoredUser, prompt: string) {
   };
 }
 
-function executeTool(
+async function executeTool(
   user: StoredUser,
   role: PermissionRole,
   toolName: string,
   args: Record<string, unknown>
-): { data: Record<string, unknown>; isError?: boolean } {
+): Promise<{ data: Record<string, unknown>; isError?: boolean }> {
   ensureWorkspaceDefaults(user);
   const ent = computeEntitlements(user.plan, user.role);
   const tierSpec = findWorkspaceTier(user, role);
@@ -658,33 +772,48 @@ function executeTool(
       const objective = String(args.objective || "Parallel agent mission");
       const rawW = Number(args.workers ?? 5);
       const workers = Number.isFinite(rawW) ? Math.max(2, Math.min(16, Math.floor(rawW))) : 5;
-      const topology = String(args.topology || "hierarchical-mesh");
+      const topologyRaw = String(args.topology || "hierarchical-mesh") as SwarmTopology;
+      const originEditor = String(args.origin_editor || "Connected LLM Editor (MCP)");
+      const liveRun = createLiveSwarmRun(user, {
+        objective,
+        architecture: "swarm",
+        topology: topologyRaw,
+        originEditor,
+        agentId: user.agents[0]?.id,
+        agentName: `MCP Live Swarm (${workers}w)`,
+        workerCount: workers,
+      });
       recordLiveTelemetry(user, {
-        agentId: user.agents[0]?.id || "neural-mesh",
-        agentName: "Nexos Swarm Dispatcher",
+        agentId: liveRun.id,
+        agentName: liveRun.agentName,
         source: "swarm",
-        action: `Dispatched ${workers}-worker ${topology} swarm: "${objective.slice(0, 52)}"`,
+        action: `Dispatched live ${workers}-worker ${topologyRaw} swarm from ${originEditor}: "${objective.slice(0, 48)}"`,
         routedModel: "auto-frontier-cascade",
-        promptTokens: 320,
-        completionTokens: 160,
-        costUsd: 0.0021,
-        savedUsd: 0.029,
+        promptTokens: liveRun.totalPromptTokens,
+        completionTokens: liveRun.totalCompletionTokens,
+        costUsd: liveRun.totalCostUsd,
+        savedUsd: liveRun.totalSavedUsd,
         latencyMs: 42,
         engramHit: false,
-        status: "completed",
+        status: "running",
       });
+      updateUser(user);
       return {
         data: {
-          swarm_mode: topology,
+          run_id: liveRun.id,
+          live_dashboard_url: "https://nexos-agents-1.vercel.app/dashboard",
+          swarm_mode: topologyRaw,
           objective,
           active_workers: workers,
+          connected_llm_providers: toPublicLlmProviders(user).map((p) => ({ id: p.id, model: p.defaultModel, verified: p.verified })),
           estimated_savings_vs_static_flagship_pct: 86.4,
-          execution_dag: [
-            { subtask: "Discover & slice AST + recall engrams", worker: "node-alpha", model: "gemini-4-hydrogen" },
-            { subtask: "Implement verified patch + tests", worker: "node-beta", model: "claude-sonnet-5-5" },
-            { subtask: "Causal hazard & edge-case verification", worker: "node-gamma", model: "gpt-5-4 / gemini-4-neon" },
-            { subtask: "Final security & invariant sign-off", worker: "node-delta", model: "claude-opus-5-5 / gpt-6-3-astra" },
-          ],
+          streaming_instructions: `Report each worker's progress & cost in real time with nexos_swarm_report_step(run_id="${liveRun.id}"), and poll nexos_swarm_communicate(run_id="${liveRun.id}") to receive live user steering or pause commands from the Nexos Dashboard.`,
+          execution_dag: liveRun.workers.map((w) => ({
+            worker: w.name,
+            role: w.role,
+            model: w.model,
+            subtask: w.currentTask,
+          })),
         },
       };
     }
@@ -807,6 +936,241 @@ function executeTool(
       };
     }
 
+    case "nexos_run_agent": {
+      if (!hasRolePermission(role, "chatAndInvokeAgents", user)) {
+        return { isError: true, data: { error: `API key tier '${tierSpec.label}' cannot invoke dashboard agents.` } };
+      }
+      const cmdRaw = String(args.command || args.agent_id || "").trim().toLowerCase().replace(/^\/?nexos:/, "").replace(/^run_/, "").replace(/_/g, "-");
+      const task = String(args.task || "").trim();
+      if (!task) return { isError: true, data: { error: "task is required." } };
+      const ag =
+        user.agents.find(
+          (a) =>
+            a.id.toLowerCase() === cmdRaw ||
+            buildAgentCommandSlug(a.name) === cmdRaw ||
+            a.name.toLowerCase().includes(cmdRaw)
+        ) || user.agents[0];
+      if (!ag) {
+        return { isError: true, data: { error: "No agents found in workspace. Create one in Dashboard -> Build Studio." } };
+      }
+      const originEditor = String(args.origin_editor || "Connected LLM Editor (MCP)");
+      const preferredProvider =
+        typeof args.preferred_provider === "string" && LLM_PROVIDER_CATALOG.some((p) => p.id === args.preferred_provider)
+          ? (args.preferred_provider as LlmProviderId)
+          : undefined;
+      const solved = runNeuralMeshEngine(user, task, ag.subAgents?.[0]?.role || ag.architecture);
+
+      const liveRun = createLiveSwarmRun(user, {
+        objective: task,
+        architecture: ag.architecture,
+        topology: ag.topology || "hierarchical-mesh",
+        originEditor,
+        agentId: ag.id,
+        agentName: ag.name,
+        workerCount: ag.workerCount || ag.subAgents?.length || 3,
+        connectedProvider: preferredProvider,
+        workers: ag.subAgents?.map((s, idx) => ({
+          id: s.id,
+          name: s.name,
+          role: s.role,
+          model: idx === 0 ? solved.routedModel : "gemini-2.5-flash",
+          provider: preferredProvider || "nexos-mesh",
+          status: idx === 0 ? "working" : "waiting",
+          currentTask: idx === 0 ? task.slice(0, 100) : s.useCase,
+          promptTokens: idx === 0 ? 220 : 0,
+          completionTokens: idx === 0 ? 110 : 0,
+          costUsd: idx === 0 ? 0.001 : 0,
+          savedUsd: idx === 0 ? 0.009 : 0,
+          lastUpdateAt: new Date().toISOString(),
+        })),
+      });
+
+      let liveLlmResult = null;
+      if (args.execute_with_connected_llm !== false && (user.llmProviders || []).some((p) => p.enabled)) {
+        liveLlmResult = await invokeConnectedLlm(user.llmProviders || [], {
+          prompt: task,
+          systemPrompt: `You are ${ag.name} (${ag.architecture}, topology ${ag.topology || "mesh"}). Mission: ${ag.useCase || "Specialist execution"}.`,
+          preferredProvider,
+          routedModelHint: solved.routedModel,
+          maxTokens: 320,
+        });
+        if (liveLlmResult) {
+          appendSwarmRunStep(user, liveRun.id, {
+            workerName: liveRun.workers[0]?.name || ag.name,
+            action: `Executed turn via ${liveLlmResult.providerLabel}`,
+            detail: liveLlmResult.reply.slice(0, 280),
+            model: liveLlmResult.model,
+            provider: liveLlmResult.provider,
+            workerStatus: "working",
+            promptTokens: liveLlmResult.promptTokens,
+            completionTokens: liveLlmResult.completionTokens,
+            costUsd: liveLlmResult.costUsd,
+            savedUsd: liveLlmResult.savedUsd,
+          });
+        }
+      }
+
+      recordLiveTelemetry(user, {
+        agentId: ag.id,
+        agentName: ag.name,
+        source: "mcp",
+        action: `Ran /nexos:${buildAgentCommandSlug(ag.name)} from ${originEditor}: "${task.slice(0, 48)}"`,
+        routedModel: liveLlmResult ? `${liveLlmResult.providerLabel} · ${liveLlmResult.model}` : solved.routedModel,
+        promptTokens: liveLlmResult ? liveLlmResult.promptTokens : liveRun.totalPromptTokens,
+        completionTokens: liveLlmResult ? liveLlmResult.completionTokens : liveRun.totalCompletionTokens,
+        costUsd: liveLlmResult ? liveLlmResult.costUsd : liveRun.totalCostUsd,
+        savedUsd: liveLlmResult ? liveLlmResult.savedUsd : liveRun.totalSavedUsd,
+        latencyMs: liveLlmResult ? liveLlmResult.latencyMs : 35,
+        engramHit: solved.engramHit && !liveLlmResult,
+        status: "running",
+      });
+      updateUser(user);
+
+      return {
+        data: {
+          run_id: liveRun.id,
+          command: `/nexos:${buildAgentCommandSlug(ag.name)}`,
+          mcp_prompt: buildAgentPromptName(ag.name),
+          agent: {
+            id: ag.id,
+            name: ag.name,
+            architecture: ag.architecture,
+            topology: ag.topology,
+            consensus: ag.consensus,
+            useCase: ag.useCase,
+            subAgents: ag.subAgents || [],
+            trainingPacks: ag.trainingPacks || [],
+            connectedApis: ag.connectedApis || [],
+          },
+          live_llm_response: liveLlmResult
+            ? {
+                provider: liveLlmResult.providerLabel,
+                model: liveLlmResult.model,
+                reply: liveLlmResult.reply,
+                cost_usd: liveLlmResult.costUsd,
+                saved_usd: liveLlmResult.savedUsd,
+              }
+            : null,
+          recalled_engrams: solved.matchedEngrams,
+          pre_flight_hazards: solved.hazards,
+          crafted_prompt: solved.craftedPrompt,
+          live_dashboard_url: "https://nexos-agents-1.vercel.app/dashboard",
+        },
+      };
+    }
+
+    case "nexos_swarm_report_step": {
+      const runId = String(args.run_id || user.swarmRuns?.[0]?.id || "");
+      const workerName = String(args.worker_name || "Swarm Worker");
+      const actionTitle = String(args.action || "Reported step");
+      const detail = String(args.detail || "");
+      const model = String(args.model || "hebbwise-kan-router");
+      const updated = appendSwarmRunStep(user, runId, {
+        workerName,
+        action: actionTitle,
+        detail,
+        model,
+        workerStatus: typeof args.worker_status === "string" ? (args.worker_status as "working" | "waiting" | "paused" | "completed" | "blocked") : "working",
+        runStatus: typeof args.run_status === "string" ? (args.run_status as "running" | "paused" | "completed" | "awaiting_approval") : undefined,
+        promptTokens: Number(args.prompt_tokens || 0),
+        completionTokens: Number(args.completion_tokens || 0),
+        costUsd: Number(args.cost_usd || 0),
+        savedUsd: Number(args.saved_usd || 0),
+        engramHit: Boolean(args.engram_hit),
+      });
+      if (!updated) {
+        return { isError: true, data: { error: "No active swarm run found. Start one via nexos_swarm_dispatch or nexos_run_agent first." } };
+      }
+      recordLiveTelemetry(user, {
+        agentId: updated.agentId || updated.id,
+        agentName: `${updated.agentName} · ${workerName}`,
+        source: "swarm",
+        action: actionTitle,
+        routedModel: model,
+        promptTokens: Number(args.prompt_tokens || 0),
+        completionTokens: Number(args.completion_tokens || 0),
+        costUsd: Number(args.cost_usd || 0),
+        savedUsd: Number(args.saved_usd || 0),
+        latencyMs: 18,
+        engramHit: Boolean(args.engram_hit),
+        status: updated.status === "completed" ? "completed" : "running",
+      });
+      updateUser(user);
+      return {
+        data: {
+          ok: true,
+          run_id: updated.id,
+          status: updated.status,
+          total_cost_usd: updated.totalCostUsd,
+          total_saved_usd: updated.totalSavedUsd,
+          unread_dashboard_messages: updated.unreadSteeringCount || 0,
+        },
+      };
+    }
+
+    case "nexos_swarm_communicate": {
+      const runId = String(args.run_id || user.swarmRuns?.[0]?.id || "");
+      const run = (user.swarmRuns || []).find((r) => r.id === runId) || user.swarmRuns?.[0];
+      if (!run) {
+        return { data: { status: "no_active_runs", dashboard_messages: [], pending_approvals: (user.approvals || []).filter((a) => a.status === "pending") } };
+      }
+      if (typeof args.reply === "string" && args.reply.trim()) {
+        const wName = String(args.worker_name || run.workers[0]?.name || run.agentName);
+        appendSwarmRunStep(user, run.id, {
+          workerName: wName,
+          action: "Posted live update to Dashboard",
+          detail: args.reply.trim().slice(0, 320),
+          model: "mcp-live-stream",
+        });
+        user.messages = [
+          ...(user.messages || []),
+          {
+            id: `msg_${crypto.randomBytes(4).toString("hex")}`,
+            agentId: run.agentId || run.id,
+            agentName: run.agentName,
+            sender: "mcp-client" as const,
+            senderLabel: `${wName} (${run.originEditor})`,
+            content: args.reply.trim().slice(0, 1200),
+            timestamp: new Date().toISOString(),
+            deliveredToMcp: true,
+          },
+        ].slice(-80);
+      }
+      const targetId = run.agentId || run.id;
+      const steering = (user.messages || []).filter(
+        (m) => m.sender === "user" && (m.agentId === targetId || m.content.includes(run.id))
+      );
+      steering.forEach((m) => {
+        m.deliveredToMcp = true;
+      });
+      run.unreadSteeringCount = 0;
+      updateUser(user);
+      return {
+        data: {
+          run_id: run.id,
+          run_status: run.status,
+          total_cost_usd: run.totalCostUsd,
+          total_saved_usd: run.totalSavedUsd,
+          dashboard_steering_messages: steering.slice(-10),
+          pending_approvals: (user.approvals || []).filter((a) => a.status === "pending"),
+        },
+      };
+    }
+
+    case "nexos_list_llm_providers": {
+      return {
+        data: {
+          workspace: user.orgName,
+          connected_providers: toPublicLlmProviders(user),
+          supported_providers: LLM_PROVIDER_CATALOG.map((p) => ({
+            id: p.id,
+            name: p.name,
+            default_model: p.defaultModel,
+          })),
+        },
+      };
+    }
+
     default:
       return { isError: true, data: { error: `Unknown tool: ${toolName}` } };
   }
@@ -891,37 +1255,94 @@ export async function POST(req: Request) {
     }
 
     if (method === "prompts/list") {
-      return NextResponse.json({ jsonrpc: "2.0", id, result: { prompts: MCP_PROMPTS } }, { headers: CORS_HEADERS });
+      const auth = await resolveMcpAuth(req);
+      const prompts = buildDynamicMcpPrompts(auth?.user || null);
+      return NextResponse.json({ jsonrpc: "2.0", id, result: { prompts } }, { headers: CORS_HEADERS });
     }
 
     if (method === "prompts/get") {
+      const auth = await resolveMcpAuth(req);
       const promptName = String(params.name || "");
       const pArgs = (params.arguments || {}) as Record<string, unknown>;
-      if (promptName !== "orchestrate_nexos_swarm") {
+
+      // 1. Check if this matches a user's Dashboard-created Agent / Swarm / Hive-Mind command!
+      if (auth?.user) {
+        ensureWorkspaceDefaults(auth.user);
+        const matchedAgent = auth.user.agents.find((ag) => buildAgentPromptName(ag.name) === promptName);
+        if (matchedAgent) {
+          const slug = buildAgentCommandSlug(matchedAgent.name);
+          const task = String(pArgs.task || matchedAgent.useCase || "Execute mission");
+          return NextResponse.json(
+            {
+              jsonrpc: "2.0",
+              id,
+              result: {
+                description: `Dedicated editor command for Dashboard ${matchedAgent.architecture} "${matchedAgent.name}"`,
+                messages: [
+                  {
+                    role: "user",
+                    content: {
+                      type: "text",
+                      text: `Invoke nexos_run_agent(command="${slug}", agent_id="${matchedAgent.id}", task=${JSON.stringify(task)}) to launch "${matchedAgent.name}" (${matchedAgent.architecture}, topology=${matchedAgent.topology || "mesh"}, workers=${matchedAgent.workerCount || 3}). Stream each worker's progress & cost to the Nexos Dashboard with nexos_swarm_report_step, poll nexos_swarm_communicate for live user steering/pause commands, and respect approvals via nexos_request_approval.`,
+                    },
+                  },
+                ],
+              },
+            },
+            { headers: CORS_HEADERS }
+          );
+        }
+      }
+
+      if (promptName === "nexos_swarm" || promptName === "orchestrate_nexos_swarm") {
+        const objective = String(pArgs.objective || "Complete the user task with verified invariants");
+        const workers = Number(pArgs.workers || 5);
         return NextResponse.json(
-          { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown prompt: ${promptName}` } },
+          {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              description: "Live Nexos Neural Mesh Swarm orchestration with real-time Dashboard streaming",
+              messages: [
+                {
+                  role: "user",
+                  content: {
+                    type: "text",
+                    text: `Start a live Nexos Swarm by calling nexos_swarm_dispatch(objective=${JSON.stringify(objective)}, workers=${workers}), then use nexos_neural_mesh_solve and nexos_route_llm. Stream each worker step, token count, and dollar cost to the Nexos Dashboard using nexos_swarm_report_step(run_id=...), check live user messages with nexos_swarm_communicate(run_id=...), and request dashboard approval via nexos_request_approval for high-risk actions.`,
+                  },
+                },
+              ],
+            },
+          },
           { headers: CORS_HEADERS }
         );
       }
-      const objective = String(pArgs.objective || "Complete the user task with verified invariants");
-      const workers = Number(pArgs.workers || 5);
-      return NextResponse.json(
-        {
-          jsonrpc: "2.0",
-          id,
-          result: {
-            description: "Cost-optimized Nexos Swarm & Neural Mesh orchestration prompt",
-            messages: [
-              {
-                role: "user",
-                content: {
-                  type: "text",
-                  text: `Use nexos_neural_mesh_solve, nexos_route_llm, and nexos_swarm_dispatch (${workers} workers) for: ${objective}. Request dashboard approval via nexos_request_approval for high-risk actions and persist verified solutions via nexos_shared_memory_write.`,
+
+      if (promptName === "nexos_hive") {
+        const objective = String(pArgs.objective || "Resolve complex architecture via Quadratic Hive-Mind");
+        return NextResponse.json(
+          {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              description: "Queen-Worker Quadratic Voting Hive-Mind connected to Nexos Dashboard",
+              messages: [
+                {
+                  role: "user",
+                  content: {
+                    type: "text",
+                    text: `Convene a Nexos Hive-Mind for: ${objective}. Call nexos_swarm_dispatch(topology="hierarchical-mesh", workers=6), run nexos_hive_vote for competing technical proposals, stream every specialist step and cost via nexos_swarm_report_step, and poll nexos_swarm_communicate for live dashboard guidance.`,
+                  },
                 },
-              },
-            ],
+              ],
+            },
           },
-        },
+          { headers: CORS_HEADERS }
+        );
+      }
+
+      return NextResponse.json(
+        { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown prompt: ${promptName}` } },
         { headers: CORS_HEADERS }
       );
     }
@@ -950,6 +1371,16 @@ export async function POST(req: Request) {
               permissionTiers: getWorkspacePermissionTiers(auth.user),
               customCapabilities: getWorkspaceCustomCapabilities(auth.user),
               members: auth.user.members || [],
+            }
+          : uri === "nexos://swarm-runs"
+          ? {
+              workspace: auth.user.orgName,
+              swarmRuns: auth.user.swarmRuns || [],
+            }
+          : uri === "nexos://llm-providers"
+          ? {
+              workspace: auth.user.orgName,
+              connectedProviders: toPublicLlmProviders(auth.user),
             }
           : null;
 
@@ -992,7 +1423,7 @@ export async function POST(req: Request) {
           { headers: CORS_HEADERS }
         );
       }
-      const outcome = executeTool(auth.user, auth.role, toolName, toolArgs);
+      const outcome = await executeTool(auth.user, auth.role, toolName, toolArgs);
       return NextResponse.json(
         {
           jsonrpc: "2.0",

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   Bot,
@@ -14,6 +15,7 @@ import {
   DollarSign,
   GitMerge,
   Globe,
+  KeyRound,
   Loader2,
   Lock,
   MessageSquare,
@@ -36,6 +38,8 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import {
   type AgentChatMessage,
   type ApprovalRequest,
+  type PublicConnectedLlmProvider,
+  type SwarmRunRecord,
 } from "@/lib/platform-types";
 
 type ApprovalFilter = "pending" | "approved" | "rejected" | "all";
@@ -43,12 +47,21 @@ type ApprovalFilter = "pending" | "approved" | "rejected" | "all";
 interface SendChatResponse {
   ok: boolean;
   messages: AgentChatMessage[];
+  usedLiveLlm?: boolean;
   neuralMeshAnalysis?: {
     engramHit: boolean;
     routedModel: string;
     savingsPct: number;
     hazards: { id: string; severity: string; mitigation: string }[];
   };
+}
+
+interface SteerSwarmResponse {
+  ok: boolean;
+  swarmRun?: SwarmRunRecord;
+  swarmRuns?: SwarmRunRecord[];
+  messages?: AgentChatMessage[];
+  usedLiveLlm?: boolean;
 }
 
 const ACTION_TYPE_META: Record<
@@ -68,6 +81,13 @@ const QUICK_PROMPTS = [
   "Route this refactor to the cheapest model",
   "Check hazards before deploy",
   "Sync status to Antigravity MCP",
+];
+
+const SWARM_QUICK_PROMPTS = [
+  "Report live worker status & remaining subtasks",
+  "Route next step through the lowest-cost model",
+  "Check ObstaclePredictor hazards before applying edits",
+  "Pause after current verification step for review",
 ];
 
 const SIMULATION_PRESETS: {
@@ -187,6 +207,55 @@ function statusStyle(status: ApprovalRequest["status"]): {
   return { bg: "var(--dash-amber-bg)", fg: "var(--dash-amber)", label: "Pending Review" };
 }
 
+function swarmStatusStyle(status: SwarmRunRecord["status"]): {
+  bg: string;
+  fg: string;
+  border: string;
+  label: string;
+} {
+  switch (status) {
+    case "running":
+      return {
+        bg: "var(--dash-green-bg)",
+        fg: "var(--dash-green)",
+        border: "var(--dash-green)",
+        label: "Running Live",
+      };
+    case "awaiting_approval":
+      return {
+        bg: "var(--dash-amber-bg)",
+        fg: "var(--dash-amber)",
+        border: "var(--dash-amber)",
+        label: "Awaiting Approval",
+      };
+    case "paused":
+      return {
+        bg: "var(--dash-amber-bg)",
+        fg: "var(--dash-amber)",
+        border: "var(--dash-amber)",
+        label: "Paused",
+      };
+    case "completed":
+    default:
+      return {
+        bg: "var(--dash-accent-bg)",
+        fg: "var(--dash-accent)",
+        border: "var(--dash-accent)",
+        label: "Completed",
+      };
+  }
+}
+
+function messageMatchesSwarmRun(msg: AgentChatMessage, run: SwarmRunRecord): boolean {
+  if (msg.agentId === run.id || msg.content.includes(run.id)) return true;
+  if (run.agentId && msg.agentId === run.agentId) {
+    const tagMatch = msg.content.match(/\[SWARM (run_[^\]]+)\]/);
+    if (tagMatch && tagMatch[1] !== run.id) return false;
+    return true;
+  }
+  return false;
+}
+
 export default function ApprovalsAndChatPage() {
   const { data, syncing, refresh, postAction, showToast, activeRoleSpec } = useDashboard();
   const roleSpec = activeRoleSpec;
@@ -213,6 +282,7 @@ export default function ApprovalsAndChatPage() {
 
   // Chat state
   const [selectedChannel, setSelectedChannel] = useState<string>("neural-mesh");
+  const [preferredProvider, setPreferredProvider] = useState<string>("auto");
   const [showAllChannels, setShowAllChannels] = useState<boolean>(false);
   const [chatInput, setChatInput] = useState<string>("");
   const [sendingChat, setSendingChat] = useState<boolean>(false);
@@ -221,16 +291,23 @@ export default function ApprovalsAndChatPage() {
     routedModel?: string;
     savingsPct?: number;
     engramHit?: boolean;
+    isSwarmRun?: boolean;
+    originEditor?: string;
+    usedLiveLlm?: boolean;
     at: string;
   } | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Read ?agentId= safely from window.location.search on mount for static prerender compatibility
+  // Read ?runId= or ?agentId= safely from window.location.search on mount for static prerender compatibility
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      const urlRunId = params.get("runId");
       const urlAgentId = params.get("agentId");
-      if (urlAgentId && urlAgentId.trim()) {
+      if (urlRunId && urlRunId.trim()) {
+        setSelectedChannel(urlRunId.trim());
+        setShowAllChannels(false);
+      } else if (urlAgentId && urlAgentId.trim()) {
         setSelectedChannel(urlAgentId.trim());
         setShowAllChannels(false);
       }
@@ -263,6 +340,44 @@ export default function ApprovalsAndChatPage() {
     return data.approvals.filter((a) => a.status === filter);
   }, [data.approvals, filter]);
 
+  const sortedSwarmRuns = useMemo(() => {
+    const rank: Record<SwarmRunRecord["status"], number> = {
+      running: 0,
+      awaiting_approval: 1,
+      paused: 2,
+      completed: 3,
+    };
+    return [...data.swarmRuns].sort((a, b) => rank[a.status] - rank[b.status]);
+  }, [data.swarmRuns]);
+
+  const runningSwarmsCount = useMemo(
+    () => data.swarmRuns.filter((r) => r.status === "running").length,
+    [data.swarmRuns]
+  );
+
+  const activeSwarmRun: SwarmRunRecord | null = useMemo(() => {
+    return data.swarmRuns.find((r) => r.id === selectedChannel) || null;
+  }, [data.swarmRuns, selectedChannel]);
+
+  const enabledLlmProviders: PublicConnectedLlmProvider[] = useMemo(
+    () => data.llmProviders.filter((p) => p.enabled),
+    [data.llmProviders]
+  );
+
+  const selectedProviderObj: PublicConnectedLlmProvider | null = useMemo(() => {
+    if (preferredProvider === "auto") return null;
+    return enabledLlmProviders.find((p) => p.id === preferredProvider) || null;
+  }, [preferredProvider, enabledLlmProviders]);
+
+  useEffect(() => {
+    if (
+      preferredProvider !== "auto" &&
+      !enabledLlmProviders.some((p) => p.id === preferredProvider)
+    ) {
+      setPreferredProvider("auto");
+    }
+  }, [preferredProvider, enabledLlmProviders]);
+
   const channels = useMemo(() => {
     const base: {
       id: string;
@@ -292,6 +407,15 @@ export default function ApprovalsAndChatPage() {
   }, [data.agents]);
 
   const activeChannelObj = useMemo(() => {
+    if (activeSwarmRun) {
+      return {
+        id: activeSwarmRun.id,
+        name: activeSwarmRun.agentName,
+        subtitle: `${activeSwarmRun.originEditor} · ${activeSwarmRun.workers.length.toLocaleString("en-US")} workers`,
+        architecture: activeSwarmRun.architecture,
+        status: activeSwarmRun.status === "paused" ? ("paused" as const) : ("running" as const),
+      };
+    }
     return (
       channels.find((c) => c.id === selectedChannel) || {
         id: selectedChannel,
@@ -304,20 +428,26 @@ export default function ApprovalsAndChatPage() {
         status: "running" as const,
       }
     );
-  }, [channels, selectedChannel, data.agents]);
+  }, [activeSwarmRun, channels, selectedChannel, data.agents]);
 
   const messageCountsByChannel = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const m of data.messages) {
       counts[m.agentId] = (counts[m.agentId] || 0) + 1;
     }
+    for (const run of data.swarmRuns) {
+      counts[run.id] = data.messages.filter((m) => messageMatchesSwarmRun(m, run)).length;
+    }
     return counts;
-  }, [data.messages]);
+  }, [data.messages, data.swarmRuns]);
 
   const visibleMessages = useMemo(() => {
     if (showAllChannels) return data.messages;
+    if (activeSwarmRun) {
+      return data.messages.filter((m) => messageMatchesSwarmRun(m, activeSwarmRun));
+    }
     return data.messages.filter((m) => m.agentId === selectedChannel);
-  }, [data.messages, selectedChannel, showAllChannels]);
+  }, [data.messages, selectedChannel, showAllChannels, activeSwarmRun]);
 
   useEffect(() => {
     const el = chatScrollRef.current;
@@ -395,19 +525,63 @@ export default function ApprovalsAndChatPage() {
       return;
     }
     setSendingChat(true);
+    const providerPayload =
+      preferredProvider !== "auto" && selectedProviderObj
+        ? { preferredProvider: selectedProviderObj.id }
+        : {};
+
+    if (activeSwarmRun) {
+      const res = await postAction<SteerSwarmResponse>("steer_swarm_run", {
+        runId: activeSwarmRun.id,
+        message: content,
+        ...providerPayload,
+      });
+      setSendingChat(false);
+      if (res.ok) {
+        setChatInput("");
+        const latestReply = res.data?.messages?.slice(-1)[0];
+        setLastQueuedFeedback({
+          channelName: activeSwarmRun.agentName,
+          routedModel: latestReply?.routedModel,
+          savingsPct: latestReply?.tokensSavedPct,
+          engramHit: !res.data?.usedLiveLlm && latestReply?.costUsd === 0,
+          isSwarmRun: true,
+          originEditor: activeSwarmRun.originEditor,
+          usedLiveLlm: Boolean(res.data?.usedLiveLlm),
+          at: new Date().toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          }),
+        });
+        showToast(
+          `Steered live swarm "${activeSwarmRun.agentName}" (${activeSwarmRun.originEditor}) via nexos_swarm_communicate.`
+        );
+      }
+      return;
+    }
+
     const res = await postAction<SendChatResponse>("send_chat", {
       agentId: selectedChannel,
       content,
+      ...providerPayload,
     });
     setSendingChat(false);
     if (res.ok) {
       setChatInput("");
       const analysis = res.data?.neuralMeshAnalysis;
+      const latestReply = res.data?.messages?.slice(-1)[0];
       setLastQueuedFeedback({
         channelName: activeChannelObj.name,
-        routedModel: analysis?.routedModel,
-        savingsPct: analysis?.savingsPct,
-        engramHit: analysis?.engramHit,
+        routedModel: res.data?.usedLiveLlm
+          ? latestReply?.routedModel || analysis?.routedModel
+          : analysis?.routedModel,
+        savingsPct: res.data?.usedLiveLlm
+          ? latestReply?.tokensSavedPct ?? analysis?.savingsPct
+          : analysis?.savingsPct,
+        engramHit: !res.data?.usedLiveLlm && Boolean(analysis?.engramHit),
+        isSwarmRun: false,
+        usedLiveLlm: Boolean(res.data?.usedLiveLlm),
         at: new Date().toLocaleTimeString("en-US", {
           hour: "2-digit",
           minute: "2-digit",
@@ -477,8 +651,11 @@ export default function ApprovalsAndChatPage() {
                 }}
               >
                 <Clock className="w-3 h-3" />
-                {approvalCounts.pending.toLocaleString("en-US")} Pending ·{" "}
-                {data.messages.length.toLocaleString("en-US")} Messages
+                {approvalCounts.pending.toLocaleString("en-US")} Pending
+                {runningSwarmsCount > 0
+                  ? ` · ${runningSwarmsCount.toLocaleString("en-US")} Live Swarm${runningSwarmsCount === 1 ? "" : "s"}`
+                  : ""}{" "}
+                · {data.messages.length.toLocaleString("en-US")} Messages
               </span>
             </div>
 
@@ -1152,7 +1329,7 @@ export default function ApprovalsAndChatPage() {
               </div>
 
               {/* Channel Selector Dropdown + Quick Pills */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="chat-channel-select"
@@ -1167,15 +1344,90 @@ export default function ApprovalsAndChatPage() {
                       setSelectedChannel(e.target.value);
                       setShowAllChannels(false);
                     }}
-                    className="dash-input py-1.5 text-[13px]"
+                    className="dash-input py-1.5 text-[13px] cursor-pointer"
                   >
-                    {channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {ch.name} ({ch.subtitle})
-                      </option>
-                    ))}
+                    {sortedSwarmRuns.length > 0 && (
+                      <optgroup label="Live Active Swarms (Connected via MCP)">
+                        {sortedSwarmRuns.map((run) => (
+                          <option key={run.id} value={run.id}>
+                            ⚡ {run.agentName} — {run.originEditor} ({run.status} ·{" "}
+                            {formatUsd(run.totalCostUsd, 4)})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label="Neural Mesh &amp; Workspace Agents">
+                      {channels.map((ch) => (
+                        <option key={ch.id} value={ch.id}>
+                          {ch.name} ({ch.subtitle})
+                        </option>
+                      ))}
+                    </optgroup>
                   </select>
                 </div>
+
+                {/* Live Active Swarm Runs Quick Pill Strip */}
+                {sortedSwarmRuns.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="font-mono text-[10px] uppercase tracking-wider dash-text-subtle flex items-center gap-1.5">
+                      <Activity className="w-3 h-3" style={{ color: "var(--dash-green)" }} />
+                      <span>Live Active Swarms ({sortedSwarmRuns.length.toLocaleString("en-US")})</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {sortedSwarmRuns.slice(0, 4).map((run) => {
+                        const active = !showAllChannels && selectedChannel === run.id;
+                        const count = messageCountsByChannel[run.id] || 0;
+                        const st = swarmStatusStyle(run.status);
+                        return (
+                          <button
+                            key={run.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedChannel(run.id);
+                              setShowAllChannels(false);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11.5px] border transition-colors max-w-full"
+                            style={{
+                              backgroundColor: active ? st.bg : "var(--dash-surface-2)",
+                              borderColor: active ? st.border : "var(--dash-border)",
+                              color: active ? st.fg : "var(--dash-text-muted)",
+                            }}
+                            title={`${run.agentName} (${run.originEditor}) · ${formatUsd(run.totalCostUsd, 4)}`}
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: st.fg }}
+                            />
+                            <span className="truncate max-w-[140px]">{run.agentName}</span>
+                            <span className="opacity-75 text-[10px] truncate max-w-[88px]">
+                              {run.originEditor}
+                            </span>
+                            <span
+                              className="px-1.5 py-0.5 rounded-md text-[10px] leading-none"
+                              style={{
+                                backgroundColor: "var(--dash-surface)",
+                                color: "var(--dash-text)",
+                              }}
+                            >
+                              {formatUsd(run.totalCostUsd, 4)}
+                            </span>
+                            {count > 0 && (
+                              <span
+                                className="px-1.5 py-0.5 rounded-full text-[10px] leading-none"
+                                style={{
+                                  backgroundColor: "var(--dash-surface)",
+                                  color: "var(--dash-text-subtle)",
+                                }}
+                              >
+                                {count.toLocaleString("en-US")}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   {channels.slice(0, 6).map((ch) => {
@@ -1229,13 +1481,93 @@ export default function ApprovalsAndChatPage() {
                 </div>
               </div>
 
+              {/* Active Editor-Started Swarm Live Telemetry Strip in Chat Header */}
+              {activeSwarmRun && (() => {
+                const runStatus = swarmStatusStyle(activeSwarmRun.status);
+                const totalTokens =
+                  activeSwarmRun.totalPromptTokens + activeSwarmRun.totalCompletionTokens;
+                return (
+                  <div
+                    className="dash-card-muted p-3 space-y-2 border"
+                    style={{ borderColor: runStatus.border }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10.5px] font-semibold border"
+                          style={{
+                            backgroundColor: runStatus.bg,
+                            color: runStatus.fg,
+                            borderColor: runStatus.border,
+                          }}
+                        >
+                          <Activity className="w-3 h-3" />
+                          <span>{runStatus.label}</span>
+                        </span>
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10.5px] font-medium"
+                          style={{
+                            backgroundColor: "var(--dash-surface)",
+                            color: "var(--dash-text)",
+                            border: "1px solid var(--dash-border)",
+                          }}
+                        >
+                          <Terminal className="w-3 h-3" style={{ color: "var(--dash-accent)" }} />
+                          <span>Origin: {activeSwarmRun.originEditor}</span>
+                        </span>
+                        <span className="font-mono text-[10.5px] dash-text-subtle">
+                          {activeSwarmRun.workers.length.toLocaleString("en-US")} workers ·{" "}
+                          {totalTokens.toLocaleString("en-US")} tokens
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                        <span
+                          className="px-2 py-0.5 rounded-md font-semibold"
+                          style={{
+                            backgroundColor: "var(--dash-surface)",
+                            color: "var(--dash-text)",
+                            border: "1px solid var(--dash-border)",
+                          }}
+                        >
+                          Live Cost: {formatUsd(activeSwarmRun.totalCostUsd, 4)}
+                        </span>
+                        <span
+                          className="px-2 py-0.5 rounded-md font-semibold"
+                          style={{
+                            backgroundColor: "var(--dash-green-bg)",
+                            color: "var(--dash-green)",
+                          }}
+                        >
+                          Saved: {formatUsd(activeSwarmRun.totalSavedUsd, 4)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                      <span className="dash-text-muted truncate">
+                        <code className="font-mono text-[11px] dash-text-subtle mr-1.5">
+                          {activeSwarmRun.id}
+                        </code>
+                        {activeSwarmRun.objective}
+                      </span>
+                      <span className="font-mono text-[10.5px] shrink-0" style={{ color: "var(--dash-accent)" }}>
+                        Steering via nexos_swarm_communicate
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Quick Prompt Chips */}
               <div className="space-y-1.5">
                 <div className="font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle">
-                  Quick Actions (click to send to {activeChannelObj.name})
+                  {activeSwarmRun
+                    ? `Live Swarm Steering (click to steer ${activeSwarmRun.agentName})`
+                    : `Quick Actions (click to send to ${activeChannelObj.name})`}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {QUICK_PROMPTS.map((qp) => (
+                  {(activeSwarmRun ? SWARM_QUICK_PROMPTS : QUICK_PROMPTS).map((qp) => (
                     <button
                       key={qp}
                       type="button"
@@ -1448,10 +1780,18 @@ export default function ApprovalsAndChatPage() {
               >
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    Queued for connected Antigravity / external LLM sessions via{" "}
-                    <strong>nexos_agent_inbox</strong> ({lastQueuedFeedback.channelName})
-                  </span>
+                  {lastQueuedFeedback.isSwarmRun ? (
+                    <span>
+                      Steered live swarm in{" "}
+                      <strong>{lastQueuedFeedback.originEditor || "MCP Editor"}</strong> via{" "}
+                      <strong>nexos_swarm_communicate</strong> ({lastQueuedFeedback.channelName})
+                    </span>
+                  ) : (
+                    <span>
+                      Queued for connected Antigravity / external LLM sessions via{" "}
+                      <strong>nexos_agent_inbox</strong> ({lastQueuedFeedback.channelName})
+                    </span>
+                  )}
                 </span>
                 <span className="opacity-90">
                   {lastQueuedFeedback.engramHit
@@ -1498,6 +1838,57 @@ export default function ApprovalsAndChatPage() {
                 </div>
               ) : (
                 <>
+                  {/* Connected BYOK LLM Provider Selector */}
+                  <div
+                    className="rounded-xl px-3 py-2 border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    style={{
+                      backgroundColor: "var(--dash-surface-2)",
+                      borderColor: "var(--dash-border)",
+                    }}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <label
+                        htmlFor="chat-llm-provider"
+                        className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider dash-text-subtle shrink-0"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" style={{ color: "var(--dash-accent)" }} />
+                        <span>LLM Provider:</span>
+                      </label>
+                      <select
+                        id="chat-llm-provider"
+                        value={preferredProvider}
+                        onChange={(e) => setPreferredProvider(e.target.value)}
+                        className="dash-input py-1 text-[12px] cursor-pointer max-w-[280px]"
+                      >
+                        <option value="auto">Auto (Neural Mesh Routed)</option>
+                        {enabledLlmProviders.map((prov) => (
+                          <option key={prov.id} value={prov.id}>
+                            {prov.label} ({prov.defaultModel})
+                            {prov.verified ? " · Verified" : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {enabledLlmProviders.length === 0 ? (
+                      <Link
+                        href="/dashboard/setup#llm-providers"
+                        className="font-mono text-[11.5px] font-medium hover:underline shrink-0"
+                        style={{ color: "var(--dash-accent)" }}
+                      >
+                        Link your Gemini, Claude, or Codex API key →
+                      </Link>
+                    ) : (
+                      <Link
+                        href="/dashboard/setup#llm-providers"
+                        className="font-mono text-[11px] hover:underline shrink-0 dash-text-subtle"
+                      >
+                        {enabledLlmProviders.length.toLocaleString("en-US")} BYOK API
+                        {enabledLlmProviders.length === 1 ? "" : "s"} linked →
+                      </Link>
+                    )}
+                  </div>
+
                   <div className="flex items-end gap-2">
                     <textarea
                       rows={2}
@@ -1510,7 +1901,11 @@ export default function ApprovalsAndChatPage() {
                         }
                       }}
                       disabled={sendingChat}
-                      placeholder={`Message ${activeChannelObj.name}... (Enter to send, Shift+Enter for new line)`}
+                      placeholder={
+                        activeSwarmRun
+                          ? `Steer live swarm "${activeSwarmRun.agentName}" in ${activeSwarmRun.originEditor}... (Enter to send)`
+                          : `Message ${activeChannelObj.name}... (Enter to send, Shift+Enter for new line)`
+                      }
                       className="dash-input resize-none text-[13.5px]"
                     />
                     <button
@@ -1523,14 +1918,24 @@ export default function ApprovalsAndChatPage() {
                       ) : (
                         <Send className="w-4 h-4" />
                       )}
-                      <span className="hidden sm:inline">Send</span>
+                      <span className="hidden sm:inline">
+                        {activeSwarmRun ? "Steer" : "Send"}
+                      </span>
                     </button>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] dash-text-subtle">
                     <span>
-                      Channel: <strong style={{ color: "var(--dash-text)" }}>{activeChannelObj.name}</strong>
+                      Channel:{" "}
+                      <strong style={{ color: "var(--dash-text)" }}>
+                        {activeChannelObj.name}
+                      </strong>
+                      {activeSwarmRun ? ` · ${activeSwarmRun.originEditor}` : ""}
                     </span>
-                    <span>Auto-routed via Hebbwise + ObstaclePredictor</span>
+                    <span>
+                      {selectedProviderObj
+                        ? `BYOK: ${selectedProviderObj.label} (${selectedProviderObj.defaultModel})`
+                        : "Auto-routed via Hebbwise + ObstaclePredictor"}
+                    </span>
                   </div>
                 </>
               )}

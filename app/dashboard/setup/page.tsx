@@ -10,9 +10,14 @@ import {
   Code2,
   Compass,
   Copy,
+  Crown,
+  Download,
   KeyRound,
+  Layers,
   Lock,
+  Network,
   PlayCircle,
+  PlugZap,
   Plus,
   Radio,
   RefreshCw,
@@ -25,9 +30,49 @@ import {
   Zap,
 } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
-import type { WorkspaceApiKey } from "@/lib/platform-types";
+import { LlmProvidersPanel } from "@/components/dashboard/LlmProvidersPanel";
+import {
+  buildAgentCommandSlug,
+  buildAgentPromptName,
+  type WorkspaceApiKey,
+} from "@/lib/platform-types";
 
-type EditorTabId = "antigravity" | "cursor" | "vscode" | "claude" | "byok";
+type EditorTabId = "antigravity" | "cursor" | "vscode" | "claude" | "codex" | "byok";
+
+const COMMAND_ORIGIN_EDITORS = [
+  "Antigravity",
+  "Cursor",
+  "Claude Code",
+  "VS Code",
+  "Codex",
+] as const;
+
+type CommandOriginEditor = (typeof COMMAND_ORIGIN_EDITORS)[number];
+
+function getArchitectureBadgeStyle(architecture: string): React.CSSProperties {
+  switch (architecture) {
+    case "hive-mind":
+      return {
+        backgroundColor: "var(--dash-purple-bg)",
+        color: "var(--dash-purple)",
+      };
+    case "swarm":
+      return {
+        backgroundColor: "var(--dash-green-bg)",
+        color: "var(--dash-green)",
+      };
+    case "nexos-graph":
+      return {
+        backgroundColor: "var(--dash-accent-bg)",
+        color: "var(--dash-accent)",
+      };
+    default:
+      return {
+        backgroundColor: "var(--dash-amber-bg)",
+        color: "var(--dash-amber)",
+      };
+  }
+}
 
 interface VideoChapter {
   timeLabel: string;
@@ -70,35 +115,42 @@ const EDITOR_TABS: {
     badge: "Recommended",
     filePath: "~/.gemini/config/mcp_config.json",
     instructions:
-      "Open your Antigravity MCP config file, paste the JSON below, and restart or reload MCP servers. All 17 Nexos tools appear immediately.",
+      "Open your Antigravity MCP config file, paste the JSON below, and reload MCP servers. All 21 Nexos MCP tools (including nexos_run_agent, nexos_swarm_report_step, nexos_swarm_communicate, nexos_list_llm_providers & nexos_list_permissions) and dedicated agent prompts appear immediately.",
   },
   {
     id: "cursor",
     label: "Cursor",
     filePath: ".cursor/mcp.json",
     instructions:
-      "Save this inside your project's .cursor/mcp.json (or global ~/.cursor/mcp.json), then enable nexos-cloud in Cursor Settings → MCP.",
+      "Save this inside your project's .cursor/mcp.json (or global ~/.cursor/mcp.json), then enable nexos-cloud in Cursor Settings → MCP for all 21 Nexos MCP tools and dedicated agent commands.",
   },
   {
     id: "vscode",
     label: "VS Code / Copilot",
     filePath: ".vscode/mcp.json",
     instructions:
-      "Add this workspace file to .vscode/mcp.json and start the server in GitHub Copilot Agent Mode to expose Nexos swarms and Neural Mesh routing.",
+      "Add this workspace file to .vscode/mcp.json and start the server in GitHub Copilot Agent Mode to expose all 21 Nexos MCP tools, live swarms, and Neural Mesh routing.",
   },
   {
     id: "claude",
     label: "Claude Code / Desktop",
     filePath: "~/.claude.json · claude_desktop_config.json",
     instructions:
-      "Paste into Claude Desktop / Claude Code MCP config, or run the one-line CLI command right below.",
+      "Paste into Claude Desktop / Claude Code MCP config, or run the one-line CLI command right below to connect all 21 Nexos MCP tools and dynamic prompts.",
+  },
+  {
+    id: "codex",
+    label: "OpenAI Codex CLI",
+    filePath: "~/.codex/config.toml",
+    instructions:
+      "Add the [mcp_servers.nexos-cloud] block to ~/.codex/config.toml or run the one-line Codex CLI command below to unlock all 21 Nexos MCP tools and dedicated agent prompts inside OpenAI Codex CLI.",
   },
   {
     id: "byok",
     label: "Any LLM + Own API Key (BYOK SDK)",
     filePath: "nexos-byok-client.ts",
     instructions:
-      "Bring your own Claude, Gemini, or OpenAI API keys in any Node.js, Python, or custom runtime — Nexos Cloud MCP handles routing, engram recall, and approvals.",
+      "Bring your own Gemini, Claude, OpenAI / Codex, Grok, DeepSeek, OpenRouter, or Ollama endpoints in any Node.js, Python, or custom runtime — Nexos Cloud MCP exposes all 21 tools for routing, live swarm streaming, engram recall, and approvals.",
   },
 ];
 
@@ -113,10 +165,17 @@ export default function DashboardSetupPage() {
   const [mintingKey, setMintingKey] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<EditorTabId>("antigravity");
+  const [commandOriginEditor, setCommandOriginEditor] =
+    useState<CommandOriginEditor>("Antigravity");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [pinging, setPinging] = useState<boolean>(false);
   const [pingResult, setPingResult] = useState<McpPingResult | null>(null);
+
+  const connectedLlmCount = useMemo(
+    () => data.llmProviders.filter((p) => p.enabled).length,
+    [data.llmProviders]
+  );
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.origin) {
@@ -217,10 +276,17 @@ export default function DashboardSetupPage() {
           null,
           2
         );
+      case "codex":
+        return [
+          `# ~/.codex/config.toml — OpenAI Codex CLI Streamable HTTP MCP`,
+          `[mcp_servers.nexos-cloud]`,
+          `url = "${mcpEndpoint}"`,
+          `http_headers = { Authorization = "Bearer ${activeKeyToken}" }`,
+        ].join("\n");
       case "byok":
         return [
-          `// Connect ANY LLM using your own provider API keys (Claude, Gemini, OpenAI)`,
-          `// Nexos Cloud MCP handles neural routing, CRDT shared memory & live telemetry`,
+          `// Connect ANY LLM using your own provider API keys (Gemini, Claude, OpenAI / Codex, Grok, DeepSeek, OpenRouter, Ollama)`,
+          `// Nexos Cloud MCP exposes all 21 tools for neural routing, live swarm streaming, CRDT shared memory & telemetry`,
           `const NEXOS_MCP_URL = "${mcpEndpoint}";`,
           `const NEXOS_API_KEY = "${activeKeyToken}";`,
           ``,
@@ -245,13 +311,14 @@ export default function DashboardSetupPage() {
           `const route = await callNexosTool("nexos_route_llm", {`,
           `  prompt: "Audit payment webhook idempotency and fix decimal rounding",`,
           `});`,
-          `// 2) Execute the chosen model directly with YOUR OWN Anthropic / Google / OpenAI key!`,
+          `// 2) Or invoke any dashboard-created agent/swarm directly via nexos_run_agent`,
           `console.log("Recommended model & engrams:", route.result?.structuredContent);`,
         ].join("\n");
     }
   }, [activeTab, mcpEndpoint, activeKeyToken]);
 
   const claudeCliCommand = `claude mcp add --transport http nexos-cloud "${mcpEndpoint}" --header "Authorization: Bearer ${activeKeyToken}"`;
+  const codexCliCommand = `export NEXOS_API_KEY="${activeKeyToken}" && codex mcp add nexos-cloud --url "${mcpEndpoint}" --bearer-token-env-var NEXOS_API_KEY`;
 
   const handleSeekChapter = (idx: number, seconds: number) => {
     setActiveChapterIdx(idx);
@@ -413,25 +480,43 @@ export default function DashboardSetupPage() {
                 }}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Streamable HTTP · JSON-RPC 2.0
+                Streamable HTTP · JSON-RPC 2.0 · 21 MCP Tools
               </span>
+              <a
+                href="#llm-providers"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor:
+                    connectedLlmCount > 0 ? "var(--dash-green-bg)" : "var(--dash-amber-bg)",
+                  color: connectedLlmCount > 0 ? "var(--dash-green)" : "var(--dash-amber)",
+                }}
+              >
+                <PlugZap className="w-3.5 h-3.5" />
+                {connectedLlmCount > 0
+                  ? `${connectedLlmCount.toLocaleString("en-US")} LLM API${connectedLlmCount === 1 ? "" : "s"} Connected`
+                  : "Connect Gemini / Claude / Codex APIs"}
+              </a>
             </div>
 
             <h1 className="font-display text-[26px] sm:text-[32px] font-semibold tracking-tight leading-tight">
-              Setup Nexos &amp; Connect Your LLM via MCP
+              Setup Nexos, Connect LLM APIs &amp; Editor MCP
             </h1>
             <p className="text-[14.5px] dash-text-muted leading-relaxed">
-              Watch the guided walkthrough video, grab a scoped API key, paste the ready-made MCP
-              config into Antigravity or your favorite editor, and verify your live tool connection
-              in one click.
+              Watch the guided walkthrough video, link your BYOK API keys (Gemini, Claude, OpenAI /
+              Codex, Grok, DeepSeek, OpenRouter, or Ollama), paste the ready-made MCP config into
+              your editor, and invoke every dashboard agent via its dedicated slash command.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a href="#llm-providers" className="dash-btn-primary">
+              <PlugZap className="w-4 h-4" />
+              <span>Jump to Connect Gemini / Claude / Codex APIs</span>
+            </a>
             <button
               type="button"
               onClick={() => startTour(0)}
-              className="dash-btn-primary"
+              className="dash-btn-secondary"
             >
               <Compass className="w-4 h-4" />
               <span>Start Step-by-Step Platform Tour</span>
@@ -553,6 +638,11 @@ export default function DashboardSetupPage() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Prominent BYOK LLM Provider Vault Section */}
+      <section id="llm-providers" className="scroll-mt-6">
+        <LlmProvidersPanel />
       </section>
 
       {/* Seamless 3-Step Interactive MCP Setup Wizard */}
@@ -835,6 +925,38 @@ export default function DashboardSetupPage() {
                 </pre>
               </div>
             )}
+
+            {activeTab === "codex" && (
+              <div className="dash-card-muted p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11.5px] font-semibold dash-text-muted">
+                    Or register in OpenAI Codex CLI in one line:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy("codex-cli", codexCliCommand, "OpenAI Codex CLI command")
+                    }
+                    className="dash-btn-secondary py-1 px-2.5 text-[11.5px]"
+                  >
+                    {copiedId === "codex-cli" ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" style={{ color: "var(--dash-green)" }} />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy Command</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre className="dash-code p-3 text-[12px] overflow-x-auto">
+                  <code>{codexCliCommand}</code>
+                </pre>
+              </div>
+            )}
           </div>
 
           {/* Clear BYOK Explanation Box */}
@@ -856,17 +978,22 @@ export default function DashboardSetupPage() {
             </div>
             <div className="space-y-1 text-[13px] leading-relaxed">
               <div className="font-semibold">
-                Bring Your Own Key (BYOK) — Zero Provider Lock-In
+                Bring Your Own Key (BYOK) — 21 Nexos MCP Tools · Zero Provider Lock-In
               </div>
               <p className="dash-text-muted">
                 Connect your own{" "}
                 <strong style={{ color: "var(--dash-text)" }}>
-                  Claude, Gemini, or OpenAI API keys
+                  Gemini, Claude, OpenAI / Codex, Grok, DeepSeek, OpenRouter, or Ollama
                 </strong>{" "}
-                directly inside Antigravity, Cursor, VS Code, or your own runtime. Nexos Cloud MCP
-                powers neural model routing, CRDT shared memory, 3.1 µs past-solution recall
-                (Cognitive Engrams), human-in-the-loop approvals, and live cost telemetry without
-                ever locking you into one LLM vendor.
+                keys in the BYOK vault above or directly inside Antigravity, Cursor, VS Code,
+                Claude Code, or OpenAI Codex CLI. All 21 Nexos Cloud MCP tools — including{" "}
+                <code className="font-mono">nexos_run_agent</code>,{" "}
+                <code className="font-mono">nexos_swarm_report_step</code>,{" "}
+                <code className="font-mono">nexos_swarm_communicate</code>,{" "}
+                <code className="font-mono">nexos_list_llm_providers</code>, and{" "}
+                <code className="font-mono">nexos_list_permissions</code> — power neural routing,
+                CRDT shared memory, 3.1 µs Cognitive Engrams, approvals, and live cost telemetry
+                without locking you into one vendor.
               </p>
             </div>
           </div>
@@ -892,7 +1019,8 @@ export default function DashboardSetupPage() {
                 <p className="text-[13.5px] dash-text-muted mt-0.5">
                   Send a real JSON-RPC 2.0 <code className="font-mono">initialize</code> and{" "}
                   <code className="font-mono">tools/list</code> handshake to{" "}
-                  <code className="font-mono">/api/mcp</code> using your selected key.
+                  <code className="font-mono">/api/mcp</code> using your selected key to verify all
+                  21 Nexos MCP tools are live.
                 </p>
               </div>
             </div>
@@ -997,6 +1125,399 @@ export default function DashboardSetupPage() {
               }}
             >
               <strong>Connection check failed:</strong> {pingResult.error}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* NEW Section: Dedicated Editor Commands for Every Dashboard Agent, Swarm & Hive-Mind */}
+      <section id="dedicated-commands" className="dash-card p-5 sm:p-6 space-y-6 scroll-mt-6">
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+          <div className="space-y-1.5 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
+                style={{
+                  backgroundColor: "var(--dash-accent-bg)",
+                  color: "var(--dash-accent)",
+                }}
+              >
+                <Terminal className="w-3.5 h-3.5" />
+                MCP prompts/list + nexos_run_agent
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
+                style={{
+                  backgroundColor: "var(--dash-green-bg)",
+                  color: "var(--dash-green)",
+                }}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                {data.agents.length.toLocaleString("en-US")} Dedicated Agent Command
+                {data.agents.length === 1 ? "" : "s"} Ready
+              </span>
+            </div>
+
+            <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight">
+              Your Dedicated Editor Commands (Access Every Dashboard Agent, Swarm &amp; Hive-Mind)
+            </h2>
+            <p className="text-[13.5px] dash-text-muted leading-relaxed">
+              Every agent, swarm, and hive-mind you build on the Nexos Dashboard is immediately
+              callable inside{" "}
+              <strong style={{ color: "var(--dash-text)" }}>
+                Antigravity, Cursor, Claude Code, VS Code, or OpenAI Codex CLI
+              </strong>{" "}
+              using its own dedicated command — exposed automatically through MCP{" "}
+              <code className="font-mono">prompts/list</code> and{" "}
+              <code className="font-mono">nexos_run_agent</code>. Runs stream live worker steps,
+              token usage, and bidirectional steering straight back to your Control Room.
+            </p>
+          </div>
+
+          <Link href="/dashboard/studio" className="dash-btn-secondary shrink-0">
+            <Plus className="w-4 h-4" />
+            <span>Create Agent / Swarm</span>
+          </Link>
+        </div>
+
+        {/* 2 Universal Commands */}
+        <div className="space-y-2.5">
+          <div className="font-mono text-[11px] uppercase tracking-wider dash-text-subtle">
+            Universal Workspace Commands (Always Available in Every Editor)
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {/* /nexos:swarm */}
+            <div className="dash-card-muted p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[13px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--dash-green-bg)",
+                        color: "var(--dash-green)",
+                      }}
+                    >
+                      <Network className="w-3.5 h-3.5" />
+                      /nexos:swarm
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-md font-mono text-[11px] border"
+                      style={{
+                        backgroundColor: "var(--dash-surface)",
+                        borderColor: "var(--dash-border)",
+                        color: "var(--dash-text-muted)",
+                      }}
+                    >
+                      MCP prompt: nexos_swarm
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] dash-text-muted leading-snug pt-0.5">
+                    Dispatches a parallel Neural Mesh swarm via{" "}
+                    <code className="font-mono">nexos_swarm_dispatch</code> with live worker
+                    telemetry, cost metering, and real-time steering streaming to the Dashboard.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleCopy("univ-swarm", "/nexos:swarm", "/nexos:swarm command")}
+                  className="dash-btn-secondary py-1.5 px-2.5 text-[11.5px] shrink-0"
+                >
+                  {copiedId === "univ-swarm" ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" style={{ color: "var(--dash-green)" }} />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <pre className="dash-code p-3 text-[11.5px] overflow-x-auto">
+                <code>{`/nexos:swarm Build and verify end-to-end checkout tests`}</code>
+              </pre>
+            </div>
+
+            {/* /nexos:hive */}
+            <div className="dash-card-muted p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[13px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--dash-purple-bg)",
+                        color: "var(--dash-purple)",
+                      }}
+                    >
+                      <Crown className="w-3.5 h-3.5" />
+                      /nexos:hive
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-md font-mono text-[11px] border"
+                      style={{
+                        backgroundColor: "var(--dash-surface)",
+                        borderColor: "var(--dash-border)",
+                        color: "var(--dash-text-muted)",
+                      }}
+                    >
+                      MCP prompt: nexos_hive
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] dash-text-muted leading-snug pt-0.5">
+                    Launches a Queen-Worker Hive-Mind ballot via{" "}
+                    <code className="font-mono">nexos_hive_vote</code> (Quadratic Voting{" "}
+                    <code className="font-mono">C(v)=v²</code>) with live streaming to the
+                    Dashboard.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleCopy("univ-hive", "/nexos:hive", "/nexos:hive command")}
+                  className="dash-btn-secondary py-1.5 px-2.5 text-[11.5px] shrink-0"
+                >
+                  {copiedId === "univ-hive" ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" style={{ color: "var(--dash-green)" }} />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <pre className="dash-code p-3 text-[11.5px] overflow-x-auto">
+                <code>{`/nexos:hive Compare read-replica vs sharding architecture`}</code>
+              </pre>
+            </div>
+          </div>
+        </div>
+
+        {/* User-Created Dashboard Agents, Swarms & Hive-Minds */}
+        <div className="space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div className="font-mono text-[11px] uppercase tracking-wider dash-text-subtle">
+              Every Dashboard Agent, Swarm &amp; Hive-Mind ({data.agents.length.toLocaleString("en-US")})
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[11px] dash-text-subtle mr-1">
+                origin_editor:
+              </span>
+              {COMMAND_ORIGIN_EDITORS.map((ed) => {
+                const active = commandOriginEditor === ed;
+                return (
+                  <button
+                    key={ed}
+                    type="button"
+                    onClick={() => setCommandOriginEditor(ed)}
+                    className="px-2.5 py-1 rounded-lg font-mono text-[11px] border transition-colors"
+                    style={{
+                      backgroundColor: active
+                        ? "var(--dash-accent-bg)"
+                        : "var(--dash-surface-2)",
+                      borderColor: active ? "var(--dash-accent)" : "var(--dash-border)",
+                      color: active ? "var(--dash-accent)" : "var(--dash-text-muted)",
+                      fontWeight: active ? 600 : 500,
+                    }}
+                  >
+                    {ed}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {data.agents.length === 0 ? (
+            <div className="dash-card-muted p-6 text-center space-y-3">
+              <p className="text-[13.5px] dash-text-muted">
+                You have not created a custom agent, swarm, or hive-mind yet. Build one in Studio
+                and its dedicated <code className="font-mono">/nexos:&lt;slug&gt;</code> slash
+                command and MCP prompt will appear here automatically.
+              </p>
+              <Link href="/dashboard/studio" className="dash-btn-primary">
+                <Wand2 className="w-4 h-4" />
+                <span>Build Your First Agent in Studio</span>
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              {data.agents.map((ag) => {
+                const slug = buildAgentCommandSlug(ag.name);
+                const slashCommand = `/nexos:${slug}`;
+                const promptName = buildAgentPromptName(ag.name);
+                const mcpToolCall = `nexos_run_agent({ "command": "${slug}", "origin_editor": "${commandOriginEditor}", "task": "..." })`;
+                const downloadHref = `/api/agents/${ag.id}/download?mode=with-harness&lang=ts`;
+                const cmdCopyKey = `cmd-${ag.id}`;
+                const callCopyKey = `call-${ag.id}`;
+
+                return (
+                  <div
+                    key={ag.id}
+                    className="dash-card-muted p-4 flex flex-col justify-between gap-3.5"
+                  >
+                    <div className="space-y-3">
+                      {/* Agent Title & Architecture Badge */}
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <h3 className="text-[15.5px] font-semibold leading-snug">
+                            {ag.name}
+                          </h3>
+                          {ag.useCase && (
+                            <p className="text-[12px] dash-text-muted line-clamp-2">
+                              {ag.useCase}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <span
+                            className="px-2.5 py-0.5 rounded-full font-mono text-[10.5px] font-semibold uppercase tracking-wide"
+                            style={getArchitectureBadgeStyle(ag.architecture)}
+                          >
+                            {ag.architecture}
+                          </span>
+                          {ag.topology && (
+                            <span
+                              className="px-2 py-0.5 rounded-full font-mono text-[10.5px] border"
+                              style={{
+                                backgroundColor: "var(--dash-surface)",
+                                borderColor: "var(--dash-border)",
+                                color: "var(--dash-text-subtle)",
+                              }}
+                            >
+                              {ag.topology}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Slash Command + MCP Prompt Name */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div
+                          className="rounded-lg px-3 py-2 border space-y-0.5"
+                          style={{
+                            backgroundColor: "var(--dash-surface)",
+                            borderColor: "var(--dash-border)",
+                          }}
+                        >
+                          <div className="font-mono text-[10px] uppercase tracking-wider dash-text-subtle">
+                            Dedicated Slash Command
+                          </div>
+                          <div
+                            className="font-mono text-[12.5px] font-semibold truncate"
+                            style={{ color: "var(--dash-accent)" }}
+                            title={slashCommand}
+                          >
+                            {slashCommand}
+                          </div>
+                        </div>
+
+                        <div
+                          className="rounded-lg px-3 py-2 border space-y-0.5"
+                          style={{
+                            backgroundColor: "var(--dash-surface)",
+                            borderColor: "var(--dash-border)",
+                          }}
+                        >
+                          <div className="font-mono text-[10px] uppercase tracking-wider dash-text-subtle">
+                            MCP Prompt Name
+                          </div>
+                          <div
+                            className="font-mono text-[12.5px] font-medium truncate"
+                            style={{ color: "var(--dash-text)" }}
+                            title={promptName}
+                          >
+                            {promptName}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Copyable MCP Tool Call */}
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle">
+                            MCP Tool Call
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(callCopyKey, mcpToolCall, `${ag.name} MCP tool call`)
+                            }
+                            className="inline-flex items-center gap-1 font-mono text-[11px] hover:underline"
+                            style={{ color: "var(--dash-accent)" }}
+                          >
+                            {copiedId === callCopyKey ? (
+                              <>
+                                <Check
+                                  className="w-3 h-3"
+                                  style={{ color: "var(--dash-green)" }}
+                                />
+                                <span style={{ color: "var(--dash-green)" }}>Copied Call</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Copy Tool Call</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <pre className="dash-code p-3 text-[11.5px] leading-relaxed overflow-x-auto">
+                          <code>{mcpToolCall}</code>
+                        </pre>
+                      </div>
+                    </div>
+
+                    {/* Footer Actions: 1-Click Copy Command + Download ZIP */}
+                    <div
+                      className="flex flex-wrap items-center gap-2 pt-2.5 border-t"
+                      style={{ borderColor: "var(--dash-border)" }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopy(cmdCopyKey, slashCommand, `${ag.name} slash command`)
+                        }
+                        className="dash-btn-primary py-1.5 px-3 text-[12px]"
+                      >
+                        {copiedId === cmdCopyKey ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Command Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>1-Click Copy Command</span>
+                          </>
+                        )}
+                      </button>
+
+                      <a
+                        href={downloadHref}
+                        download
+                        title="Download full TypeScript agent ZIP including .antigravity/commands and .claude/commands"
+                        className="dash-btn-secondary py-1.5 px-3 text-[12px] flex-1"
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          Download ZIP (.antigravity/commands &amp; .claude/commands)
+                        </span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

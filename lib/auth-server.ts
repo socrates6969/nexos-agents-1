@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { cookies } from "next/headers";
 import {
+  buildAgentCommandSlug,
   cloneDefaultPermissionTiers,
   DEFAULT_CUSTOM_CAPABILITIES,
   PERMISSION_TIERS,
@@ -10,15 +11,21 @@ import {
   type AgentChatMessage,
   type ApprovalRequest,
   type BuiltInPermissionKey,
+  type ConnectedLlmProvider,
   type ConsensusProtocol,
   type CustomCapabilitySpec,
   type CustomTrainingDataset,
   type LiveTelemetryEvent,
+  type LlmProviderId,
   type PermissionRole,
+  type PublicConnectedLlmProvider,
   type QueenType,
   type RolePermissionSpec,
   type SubAgentSpec,
+  type SwarmRunRecord,
+  type SwarmRunStep,
   type SwarmTopology,
+  type SwarmWorkerState,
   type WorkspaceApiKey,
   type WorkspaceMember,
 } from "./platform-types";
@@ -85,6 +92,8 @@ export interface StoredUser {
   members?: WorkspaceMember[];
   permissionTiers?: RolePermissionSpec[];
   customCapabilities?: CustomCapabilitySpec[];
+  llmProviders?: ConnectedLlmProvider[];
+  swarmRuns?: SwarmRunRecord[];
   approvals?: ApprovalRequest[];
   messages?: AgentChatMessage[];
   liveEvents?: LiveTelemetryEvent[];
@@ -437,6 +446,131 @@ function defaultSeedLiveEvents(): LiveTelemetryEvent[] {
   ];
 }
 
+function defaultSeedSwarmRuns(): SwarmRunRecord[] {
+  const now = Date.now();
+  return [
+    {
+      id: "run_live_antigravity_01",
+      objective: "Audit checkout idempotency, verify ASC-606 ledger invariants, and synthesize regression tests",
+      architecture: "hive-mind",
+      topology: "hierarchical-mesh",
+      originEditor: "Antigravity IDE (MCP)",
+      agentId: "ag_hive_sec",
+      agentName: "Autonomous Security Audit Hive-Mind",
+      commandSlug: buildAgentCommandSlug("Autonomous Security Audit Hive-Mind"),
+      status: "running",
+      connectedProvider: "nexos-mesh",
+      startedAt: new Date(now - 1000 * 60 * 7).toISOString(),
+      updatedAt: new Date(now - 1000 * 18).toISOString(),
+      totalPromptTokens: 1840,
+      totalCompletionTokens: 910,
+      totalCostUsd: 0.0084,
+      baselineFlagshipCostUsd: 0.0639,
+      totalSavedUsd: 0.0555,
+      unreadSteeringCount: 0,
+      workers: [
+        {
+          id: "w_sec1",
+          name: "Security Queen",
+          role: "security",
+          model: "claude-sonnet-5-5",
+          provider: "anthropic",
+          status: "working",
+          currentTask: "Synthesizing Quadratic Consensus report for PR #482",
+          promptTokens: 620,
+          completionTokens: 310,
+          costUsd: 0.0043,
+          savedUsd: 0.0174,
+          lastUpdateAt: new Date(now - 1000 * 18).toISOString(),
+        },
+        {
+          id: "w_sec2",
+          name: "AppSec Scanner",
+          role: "security",
+          model: "neural-mesh-reflex-cache",
+          provider: "nexos-mesh",
+          status: "completed",
+          currentTask: "Recalled verified engram:timing_safe_hmac ($0 · 3.1 µs)",
+          promptTokens: 0,
+          completionTokens: 0,
+          costUsd: 0,
+          savedUsd: 0.0195,
+          lastUpdateAt: new Date(now - 1000 * 95).toISOString(),
+        },
+        {
+          id: "w_sec3",
+          name: "Patch Coder",
+          role: "backend",
+          model: "gemini-4-hydrogen",
+          provider: "gemini",
+          status: "working",
+          currentTask: "Patching Stripe retry idempotency key guard in billing-core",
+          promptTokens: 740,
+          completionTokens: 380,
+          costUsd: 0.0029,
+          savedUsd: 0.0121,
+          lastUpdateAt: new Date(now - 1000 * 24).toISOString(),
+        },
+        {
+          id: "w_sec4",
+          name: "QA Regression Runner",
+          role: "qa",
+          model: "gpt-4o-mini",
+          provider: "openai",
+          status: "waiting",
+          currentTask: "Queued Firecracker test suite once Patch Coder finishes",
+          promptTokens: 480,
+          completionTokens: 220,
+          costUsd: 0.0012,
+          savedUsd: 0.0065,
+          lastUpdateAt: new Date(now - 1000 * 42).toISOString(),
+        },
+      ],
+      steps: [
+        {
+          id: "stp_03",
+          workerName: "Security Queen",
+          action: "Queued approval gate for PR #482 merge",
+          detail: "5/5 specialists voted +10.0 Quadratic Consensus; awaiting human sign-off or live steering.",
+          model: "claude-sonnet-5-5",
+          promptTokens: 620,
+          completionTokens: 310,
+          costUsd: 0.0043,
+          savedUsd: 0.0174,
+          engramHit: false,
+          timestamp: new Date(now - 1000 * 18).toISOString(),
+        },
+        {
+          id: "stp_02",
+          workerName: "Patch Coder",
+          action: "Applied idempotency guard & sorted lock ordering",
+          detail: "ObstaclePredictor prevented AB-BA lock hazard HZ-CONC-02 before generation.",
+          model: "gemini-4-hydrogen",
+          promptTokens: 740,
+          completionTokens: 380,
+          costUsd: 0.0029,
+          savedUsd: 0.0121,
+          engramHit: false,
+          timestamp: new Date(now - 1000 * 52).toISOString(),
+        },
+        {
+          id: "stp_01",
+          workerName: "AppSec Scanner",
+          action: "Reflex Cache Engram Recall",
+          detail: "Matched verified past solution [engram:timing_safe_hmac] in 3.1 µs ($0.0000).",
+          model: "neural-mesh-reflex-cache",
+          promptTokens: 0,
+          completionTokens: 0,
+          costUsd: 0,
+          savedUsd: 0.0195,
+          engramHit: true,
+          timestamp: new Date(now - 1000 * 125).toISOString(),
+        },
+      ],
+    },
+  ];
+}
+
 export function ensureWorkspaceDefaults(u: StoredUser): StoredUser {
   if (!u.role) u.role = u.email === ADMIN_EMAIL ? "admin" : "member";
   if (!Array.isArray(u.sharedMemory)) u.sharedMemory = defaultSeedMemory();
@@ -528,6 +662,8 @@ export function ensureWorkspaceDefaults(u: StoredUser): StoredUser {
   if (!Array.isArray(u.approvals)) u.approvals = defaultSeedApprovals();
   if (!Array.isArray(u.messages)) u.messages = defaultSeedMessages();
   if (!Array.isArray(u.liveEvents)) u.liveEvents = defaultSeedLiveEvents();
+  if (!Array.isArray(u.llmProviders)) u.llmProviders = [];
+  if (!Array.isArray(u.swarmRuns)) u.swarmRuns = defaultSeedSwarmRuns();
   if (!Array.isArray(u.trainingDatasets)) {
     u.trainingDatasets = [
       {
@@ -613,6 +749,212 @@ export function checkMcpToolCustomGates(
     }
   }
   return { allowed: true };
+}
+
+export function toPublicLlmProviders(user: StoredUser): PublicConnectedLlmProvider[] {
+  ensureWorkspaceDefaults(user);
+  return (user.llmProviders || []).map((p) => ({
+    id: p.id,
+    label: p.label,
+    apiKeyPreview: p.apiKeyPreview,
+    baseUrl: p.baseUrl,
+    defaultModel: p.defaultModel,
+    enabled: p.enabled,
+    verified: p.verified,
+    lastVerifiedAt: p.lastVerifiedAt,
+    lastError: p.lastError,
+    monthlySpendUsd: p.monthlySpendUsd,
+    totalCalls: p.totalCalls,
+    connectedAt: p.connectedAt,
+  }));
+}
+
+export function createLiveSwarmRun(
+  user: StoredUser,
+  input: {
+    objective: string;
+    architecture: SwarmRunRecord["architecture"];
+    topology: SwarmTopology;
+    originEditor: string;
+    agentId?: string;
+    agentName: string;
+    workerCount?: number;
+    workers?: SwarmWorkerState[];
+    connectedProvider?: LlmProviderId | "nexos-mesh";
+    initialStep?: Omit<SwarmRunStep, "id" | "timestamp">;
+  }
+): SwarmRunRecord {
+  ensureWorkspaceDefaults(user);
+  const now = new Date().toISOString();
+  const activeProvider =
+    input.connectedProvider ||
+    (user.llmProviders || []).find((p) => p.enabled)?.id ||
+    "nexos-mesh";
+
+  const count = Math.max(1, Math.min(12, input.workerCount || input.workers?.length || 4));
+  const defaultRoles = ["architect", "backend", "frontend", "security", "qa", "devops", "research", "finops"];
+  const defaultModels: { model: string; provider: LlmProviderId | "nexos-mesh" }[] = [
+    { model: "gemini-2.5-flash", provider: "gemini" },
+    { model: "claude-sonnet-4-20250514", provider: "anthropic" },
+    { model: "gpt-4o-mini", provider: "openai" },
+    { model: "neural-mesh-reflex-cache", provider: "nexos-mesh" },
+  ];
+
+  const workers: SwarmWorkerState[] =
+    input.workers && input.workers.length > 0
+      ? input.workers
+      : Array.from({ length: count }, (_, idx) => {
+          const picked = defaultModels[idx % defaultModels.length];
+          const role = defaultRoles[idx % defaultRoles.length];
+          return {
+            id: `w_${idx + 1}`,
+            name: idx === 0 && input.architecture === "hive-mind" ? "Queen Coordinator" : `Worker ${idx + 1} (${role})`,
+            role,
+            model: picked.model,
+            provider: activeProvider === "nexos-mesh" ? picked.provider : activeProvider,
+            status: idx === 0 ? "working" : "waiting",
+            currentTask:
+              idx === 0
+                ? `Decomposing: ${input.objective.slice(0, 90)}`
+                : `Standing by for ${role} subtask via CRDT work-stealing`,
+            promptTokens: idx === 0 ? 220 : 0,
+            completionTokens: idx === 0 ? 110 : 0,
+            costUsd: idx === 0 ? 0.0009 : 0,
+            savedUsd: idx === 0 ? 0.0068 : 0,
+            lastUpdateAt: now,
+          };
+        });
+
+  const initialPromptTokens = workers.reduce((acc, w) => acc + w.promptTokens, 0);
+  const initialCompTokens = workers.reduce((acc, w) => acc + w.completionTokens, 0);
+  const initialCost = Number(workers.reduce((acc, w) => acc + w.costUsd, 0).toFixed(6));
+  const initialSaved = Number(workers.reduce((acc, w) => acc + w.savedUsd, 0).toFixed(6));
+
+  const run: SwarmRunRecord = {
+    id: `run_${crypto.randomBytes(5).toString("hex")}`,
+    objective: input.objective.slice(0, 320),
+    architecture: input.architecture,
+    topology: input.topology,
+    originEditor: input.originEditor.slice(0, 64),
+    agentId: input.agentId,
+    agentName: input.agentName.slice(0, 80),
+    commandSlug: buildAgentCommandSlug(input.agentName),
+    status: "running",
+    connectedProvider: activeProvider,
+    startedAt: now,
+    updatedAt: now,
+    totalPromptTokens: initialPromptTokens,
+    totalCompletionTokens: initialCompTokens,
+    totalCostUsd: initialCost,
+    baselineFlagshipCostUsd: Number((initialCost + initialSaved).toFixed(6)),
+    totalSavedUsd: initialSaved,
+    unreadSteeringCount: 0,
+    workers,
+    steps: [
+      {
+        id: `stp_${crypto.randomBytes(4).toString("hex")}`,
+        workerName: input.initialStep?.workerName || workers[0]?.name || "Coordinator",
+        action: input.initialStep?.action || `Started live ${input.architecture} from ${input.originEditor}`,
+        detail:
+          input.initialStep?.detail ||
+          `Streaming real-time activity & cost to Nexos Dashboard (${workers.length} workers · ${input.topology}).`,
+        model: input.initialStep?.model || workers[0]?.model || "hebbwise-kan-router",
+        promptTokens: input.initialStep?.promptTokens ?? initialPromptTokens,
+        completionTokens: input.initialStep?.completionTokens ?? initialCompTokens,
+        costUsd: input.initialStep?.costUsd ?? initialCost,
+        savedUsd: input.initialStep?.savedUsd ?? initialSaved,
+        engramHit: input.initialStep?.engramHit ?? false,
+        timestamp: now,
+      },
+    ],
+  };
+
+  user.swarmRuns = [run, ...(user.swarmRuns || [])].slice(0, 25);
+  return run;
+}
+
+export function appendSwarmRunStep(
+  user: StoredUser,
+  runId: string,
+  input: {
+    workerName: string;
+    action: string;
+    detail: string;
+    model: string;
+    provider?: LlmProviderId | "nexos-mesh";
+    workerStatus?: SwarmWorkerState["status"];
+    runStatus?: SwarmRunRecord["status"];
+    promptTokens?: number;
+    completionTokens?: number;
+    costUsd?: number;
+    savedUsd?: number;
+    engramHit?: boolean;
+  }
+): SwarmRunRecord | null {
+  ensureWorkspaceDefaults(user);
+  const run = (user.swarmRuns || []).find((r) => r.id === runId) || user.swarmRuns?.[0];
+  if (!run) return null;
+
+  const now = new Date().toISOString();
+  const pt = Math.max(0, Math.round(Number(input.promptTokens || 0)));
+  const ct = Math.max(0, Math.round(Number(input.completionTokens || 0)));
+  const cost = Math.max(0, Number(input.costUsd || 0));
+  const saved = Math.max(0, Number(input.savedUsd || 0));
+
+  const step: SwarmRunStep = {
+    id: `stp_${crypto.randomBytes(4).toString("hex")}`,
+    workerName: input.workerName.slice(0, 64),
+    action: input.action.slice(0, 120),
+    detail: input.detail.slice(0, 320),
+    model: input.model.slice(0, 64),
+    promptTokens: pt,
+    completionTokens: ct,
+    costUsd: Number(cost.toFixed(6)),
+    savedUsd: Number(saved.toFixed(6)),
+    engramHit: Boolean(input.engramHit),
+    timestamp: now,
+  };
+
+  run.steps = [step, ...(run.steps || [])].slice(0, 50);
+  run.totalPromptTokens += pt;
+  run.totalCompletionTokens += ct;
+  run.totalCostUsd = Number((run.totalCostUsd + cost).toFixed(6));
+  run.totalSavedUsd = Number((run.totalSavedUsd + saved).toFixed(6));
+  run.baselineFlagshipCostUsd = Number((run.totalCostUsd + run.totalSavedUsd).toFixed(6));
+  run.updatedAt = now;
+  if (input.runStatus) run.status = input.runStatus;
+
+  const existingWorker = run.workers.find(
+    (w) => w.name.toLowerCase() === input.workerName.toLowerCase()
+  );
+  if (existingWorker) {
+    existingWorker.currentTask = `${input.action}${input.detail ? ` — ${input.detail.slice(0, 80)}` : ""}`;
+    existingWorker.model = input.model;
+    if (input.provider) existingWorker.provider = input.provider;
+    existingWorker.status = input.workerStatus || "working";
+    existingWorker.promptTokens += pt;
+    existingWorker.completionTokens += ct;
+    existingWorker.costUsd = Number((existingWorker.costUsd + cost).toFixed(6));
+    existingWorker.savedUsd = Number((existingWorker.savedUsd + saved).toFixed(6));
+    existingWorker.lastUpdateAt = now;
+  } else {
+    run.workers.push({
+      id: `w_${run.workers.length + 1}`,
+      name: input.workerName.slice(0, 64),
+      role: "specialist",
+      model: input.model.slice(0, 64),
+      provider: input.provider || "nexos-mesh",
+      status: input.workerStatus || "working",
+      currentTask: input.action.slice(0, 120),
+      promptTokens: pt,
+      completionTokens: ct,
+      costUsd: Number(cost.toFixed(6)),
+      savedUsd: Number(saved.toFixed(6)),
+      lastUpdateAt: now,
+    });
+  }
+
+  return run;
 }
 
 function loadUsers(): Record<string, StoredUser> {

@@ -28,11 +28,11 @@ import { useDashboard } from "./DashboardContext";
 import { GuidedTourOverlay } from "./GuidedTourOverlay";
 
 const DASHBOARD_NAV_LINKS = [
-  { href: "/dashboard", label: "Overview", icon: Activity, exact: true },
-  { href: "/dashboard/setup", label: "Setup", icon: PlayCircle, exact: false },
-  { href: "/dashboard/studio", label: "Studio", icon: Wand2, exact: false },
-  { href: "/dashboard/approvals", label: "Approvals", icon: MessageSquare, exact: false, showApprovalsBadge: true },
+  { href: "/dashboard", label: "Live Control", icon: Activity, exact: true, showRunningBadge: true },
+  { href: "/dashboard/studio", label: "Create", icon: Wand2, exact: false },
+  { href: "/dashboard/approvals", label: "Communicate", icon: MessageSquare, exact: false, showApprovalsBadge: true },
   { href: "/dashboard/neural-mesh", label: "Neural Mesh", icon: Cpu, exact: false },
+  { href: "/dashboard/setup", label: "Setup & LLMs", icon: PlayCircle, exact: false },
   { href: "/dashboard/keys", label: "Keys & Team", icon: KeyRound, exact: false },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard, exact: false },
 ];
@@ -50,6 +50,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     setActingRole,
     startTour,
     pendingApprovalsCount,
+    runningSwarmsCount,
     toast,
     lastSyncedAt,
   } = useDashboard();
@@ -116,6 +117,18 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{item.label}</span>
+                  {item.showRunningBadge && runningSwarmsCount > 0 && (
+                    <span
+                      className="ml-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-mono text-[10px] font-semibold leading-none"
+                      style={{
+                        backgroundColor: "var(--dash-green-bg)",
+                        color: "var(--dash-green)",
+                      }}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                      {runningSwarmsCount}
+                    </span>
+                  )}
                   {item.showApprovalsBadge && pendingApprovalsCount > 0 && (
                     <span
                       className="ml-0.5 px-1.5 py-0.5 rounded-full font-mono text-[10px] font-semibold leading-none"

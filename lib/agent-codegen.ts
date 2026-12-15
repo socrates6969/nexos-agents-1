@@ -113,9 +113,44 @@ This harness compiles on top of the Nexos Rust + Python Neural Mesh stack:
     2
   );
 
+  const promptCommand = `run_${slug.replace(/-/g, "_")}`;
+  const antigravityCmdMd = `---
+description: Run your Nexos dashboard ${agent.architecture} "${agent.name}" directly inside Antigravity via Cloud MCP
+---
+
+Invoke the Nexos Cloud MCP tool \`nexos_run_agent\` with:
+- \`command\`: \`"${slug}"\`
+- \`agent_id\`: \`"${agent.id}"\`
+- \`task\`: the user's request
+
+Then stream each worker's progress and token cost back to the Nexos Dashboard using \`nexos_swarm_report_step\`, and poll \`nexos_swarm_communicate\` so the user can steer, pause, or approve actions in real time from the web dashboard.
+`;
+
+  const cursorRuleMdc = `---
+description: Nexos Dashboard ${agent.architecture} command for ${agent.name} (/${slug})
+globs:
+alwaysApply: false
+---
+
+When the user invokes \`/${slug}\` or asks for "${agent.name}", call MCP tool \`nexos_run_agent\` with \`command: "${slug}"\`, \`origin_editor: "Cursor"\`, and \`task\`. Stream live progress to the Nexos Dashboard via \`nexos_swarm_report_step\` and check for live user steering via \`nexos_swarm_communicate\`.
+`;
+
   const files: GeneratedBundleFile[] = [
     { path: `${folderName}/AGENT.md`, content: agentMd },
     { path: `${folderName}/mcp.json`, content: mcpJson },
+    { path: `${folderName}/.antigravity/commands/${slug}.md`, content: antigravityCmdMd },
+    { path: `${folderName}/.claude/commands/${slug}.md`, content: antigravityCmdMd },
+    { path: `${folderName}/.cursor/rules/${slug}.mdc`, content: cursorRuleMdc },
+    {
+      path: `${folderName}/EDITOR_COMMAND.txt`,
+      content: [
+        `Agent / Swarm Name: ${agent.name}`,
+        `Dashboard ID: ${agent.id}`,
+        `Dedicated Editor Slash Command: /nexos:${slug}`,
+        `MCP Prompt Name: ${promptCommand}`,
+        `MCP Tool Call: nexos_run_agent({ "command": "${slug}", "task": "<your task>" })`,
+      ].join("\n"),
+    },
   ];
 
   if (opts.mode === "with-harness") {

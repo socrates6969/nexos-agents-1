@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useDashboard, type DashboardAgent } from "@/components/dashboard/DashboardContext";
+import { buildAgentCommandSlug, buildAgentPromptName } from "@/lib/platform-types";
 import {
   recommendTrainingPacks,
   TRAINING_DATA_PACKS,
@@ -240,6 +241,8 @@ export default function StudioTrainPage() {
   const [codePreview, setCodePreview] = useState<GeneratedCodePreview | null>(null);
   const [activeFilePath, setActiveFilePath] = useState<string>("");
   const [copiedFile, setCopiedFile] = useState(false);
+  const [copiedEditorCmd, setCopiedEditorCmd] = useState(false);
+  const [copiedToolSnippet, setCopiedToolSnippet] = useState(false);
 
   const canTrainAgents = activeRoleSpec.permissions.createAndTrainAgents;
   const hasHiveMind = Boolean(user?.entitlements?.hiveMind);
@@ -300,6 +303,8 @@ export default function StudioTrainPage() {
     setTrainResult(null);
     setCodePreview(null);
     setActiveFilePath("");
+    setCopiedEditorCmd(false);
+    setCopiedToolSnippet(false);
   }, [activeAgent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Smart Recommended Training Packs Engine
@@ -579,6 +584,46 @@ export default function StudioTrainPage() {
       setCopiedFile(true);
       showToast(`Copied ${activeFile.path.split("/").slice(1).join("/") || activeFile.path}`, "ok");
       setTimeout(() => setCopiedFile(false), 1800);
+    } catch {
+      showToast("Could not access clipboard.", "err");
+    }
+  };
+
+  const activeAgentSlug = useMemo(
+    () => (activeAgent ? buildAgentCommandSlug(activeAgent.name) : ""),
+    [activeAgent]
+  );
+
+  const activeSlashCommand = activeAgentSlug ? `/nexos:${activeAgentSlug}` : "";
+
+  const activeMcpPromptName = useMemo(
+    () => (activeAgent ? buildAgentPromptName(activeAgent.name) : ""),
+    [activeAgent]
+  );
+
+  const activeToolInvocationSnippet = activeAgentSlug
+    ? `nexos_run_agent({ "command": "${activeAgentSlug}", "origin_editor": "Antigravity", "task": "..." })`
+    : "";
+
+  const handleCopyEditorCommand = async () => {
+    if (!activeSlashCommand) return;
+    try {
+      await navigator.clipboard.writeText(activeSlashCommand);
+      setCopiedEditorCmd(true);
+      showToast(`Copied editor command ${activeSlashCommand}`, "ok");
+      setTimeout(() => setCopiedEditorCmd(false), 1800);
+    } catch {
+      showToast("Could not access clipboard.", "err");
+    }
+  };
+
+  const handleCopyToolSnippet = async () => {
+    if (!activeToolInvocationSnippet) return;
+    try {
+      await navigator.clipboard.writeText(activeToolInvocationSnippet);
+      setCopiedToolSnippet(true);
+      showToast("Copied nexos_run_agent() invocation snippet", "ok");
+      setTimeout(() => setCopiedToolSnippet(false), 1800);
     } catch {
       showToast("Could not access clipboard.", "err");
     }
@@ -1458,24 +1503,154 @@ export default function StudioTrainPage() {
 
       {/* Advanced Agent Code Export & Live Code Inspector (Grok-Style Code-First Agents) */}
       <section className="dash-card p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b pb-4" style={{ borderColor: "var(--dash-border)" }}>
-          <div className="space-y-1 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider" style={{ color: "var(--dash-purple)" }}>
-              <Code2 className="w-3.5 h-3.5" /> Code-First Agent Bundles · Zero Lock-In
+        <div className="space-y-1 max-w-3xl border-b pb-4" style={{ borderColor: "var(--dash-border)" }}>
+          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider" style={{ color: "var(--dash-purple)" }}>
+            <Code2 className="w-3.5 h-3.5" /> Code-First Agent Bundles · Zero Lock-In
+          </div>
+          <h2 className="text-[19px] font-semibold">
+            Advanced Agent Code Export &amp; Live Code Inspector
+          </h2>
+          <p className="text-[13.5px] dash-text-muted">
+            Inspect or download the production multi-file codebase for{" "}
+            <strong style={{ color: "var(--dash-text)" }}>
+              {activeAgent ? activeAgent.name : studioDraft.name}
+            </strong>{" "}
+            — either bundled with the full Neural Mesh Ephemeral Harness v2 or as a clean standalone agent with zero harness dependencies.
+          </p>
+        </div>
+
+        {/* Dedicated Editor Command Panel (right above ZIP download buttons when activeAgent is selected) */}
+        {activeAgent && (
+          <div
+            className="dash-card-muted p-4 space-y-3 border"
+            style={{ borderColor: "var(--dash-border-strong)" }}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="w-8 h-8 rounded-lg flex items-center justify-center border shrink-0"
+                  style={{
+                    backgroundColor: "var(--dash-accent-bg)",
+                    borderColor: "var(--dash-border-strong)",
+                    color: "var(--dash-accent)",
+                  }}
+                >
+                  <Terminal className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[14px] font-semibold leading-tight" style={{ color: "var(--dash-text)" }}>
+                    Dedicated Editor Command for This Agent / Swarm
+                  </h3>
+                  <p className="text-[11.5px] dash-text-subtle truncate">
+                    Launch <span className="font-mono" style={{ color: "var(--dash-text-muted)" }}>{activeAgent.name}</span> directly from Antigravity, Claude Code, Cursor, or any Cloud MCP editor
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopyEditorCommand}
+                className="dash-btn-secondary py-1.5 px-3 text-[12px] shrink-0 self-start sm:self-auto"
+              >
+                {copiedEditorCmd ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" style={{ color: "var(--dash-green)" }} />
+                    <span>Copied Editor Command</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>1-Click Copy Editor Command</span>
+                  </>
+                )}
+              </button>
             </div>
-            <h2 className="text-[19px] font-semibold">
-              Advanced Agent Code Export &amp; Live Code Inspector
-            </h2>
-            <p className="text-[13.5px] dash-text-muted">
-              Inspect or download the production multi-file codebase for{" "}
-              <strong style={{ color: "var(--dash-text)" }}>
-                {activeAgent ? activeAgent.name : studioDraft.name}
-              </strong>{" "}
-              — either bundled with the full Neural Mesh Ephemeral Harness v2 or as a clean standalone agent with zero harness dependencies.
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div
+                className="rounded-lg px-3 py-2 border flex items-center justify-between gap-2 min-w-0"
+                style={{
+                  backgroundColor: "var(--dash-surface)",
+                  borderColor: "var(--dash-border)",
+                }}
+              >
+                <span className="font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle shrink-0">
+                  Dedicated Slash Command
+                </span>
+                <code
+                  className="font-mono text-[12.5px] font-semibold truncate"
+                  style={{ color: "var(--dash-accent)" }}
+                  title={activeSlashCommand}
+                >
+                  {activeSlashCommand}
+                </code>
+              </div>
+
+              <div
+                className="rounded-lg px-3 py-2 border flex items-center justify-between gap-2 min-w-0"
+                style={{
+                  backgroundColor: "var(--dash-surface)",
+                  borderColor: "var(--dash-border)",
+                }}
+              >
+                <span className="font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle shrink-0">
+                  Dynamic MCP Prompt Name
+                </span>
+                <code
+                  className="font-mono text-[12.5px] font-semibold truncate"
+                  style={{ color: "var(--dash-purple)" }}
+                  title={activeMcpPromptName}
+                >
+                  {activeMcpPromptName}
+                </code>
+              </div>
+            </div>
+
+            <div className="dash-code px-3 py-2.5 text-[12px] flex items-center justify-between gap-3">
+              <code className="overflow-x-auto whitespace-nowrap">{activeToolInvocationSnippet}</code>
+              <button
+                type="button"
+                onClick={handleCopyToolSnippet}
+                className="font-mono text-[11px] px-2.5 py-1 rounded-md border shrink-0 transition-opacity hover:opacity-90 inline-flex items-center gap-1"
+                style={{
+                  borderColor: "rgba(127, 200, 255, 0.28)",
+                  backgroundColor: "rgba(127, 200, 255, 0.1)",
+                  color: "#e5f4ff",
+                }}
+              >
+                {copiedToolSnippet ? (
+                  <>
+                    <Check className="w-3 h-3" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" />
+                    <span>Copy Tool Call</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <p className="text-[12px] leading-relaxed dash-text-muted">
+              Automatically exposed via Cloud MCP <code className="font-mono">prompts/list</code>, and included as{" "}
+              <code className="font-mono">.antigravity/commands/{activeAgentSlug}.md</code>,{" "}
+              <code className="font-mono">.claude/commands/{activeAgentSlug}.md</code>, and{" "}
+              <code className="font-mono">.cursor/rules/{activeAgentSlug}.mdc</code> inside every downloaded ZIP archive.
             </p>
           </div>
+        )}
 
-          {activeAgent && (
+        {/* Inspect & Download ZIP Archive Action Row */}
+        {activeAgent && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="font-mono text-[11.5px] dash-text-subtle">
+              Selected Bundle:{" "}
+              <strong style={{ color: "var(--dash-text)" }}>
+                {codeMode === "with-harness" ? "With Neural Mesh Harness" : "Standalone"} ·{" "}
+                {codeLang === "ts" ? "TypeScript" : "Python"}
+              </strong>
+            </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -1502,8 +1677,8 @@ export default function StudioTrainPage() {
                 <Download className="w-4 h-4" /> Download ZIP Archive
               </a>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Mode & Language Toggles */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

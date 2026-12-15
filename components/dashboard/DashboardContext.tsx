@@ -13,9 +13,11 @@ import {
   type CustomTrainingDataset,
   type LiveTelemetryEvent,
   type PermissionRole,
+  type PublicConnectedLlmProvider,
   type QueenType,
   type RolePermissionSpec,
   type SubAgentSpec,
+  type SwarmRunRecord,
   type SwarmTopology,
   type WorkspaceApiKey,
   type WorkspaceMember,
@@ -101,6 +103,8 @@ export interface DashboardStateData {
   members: WorkspaceMember[];
   permissionTiers: RolePermissionSpec[];
   customCapabilities: CustomCapabilitySpec[];
+  llmProviders: PublicConnectedLlmProvider[];
+  swarmRuns: SwarmRunRecord[];
   approvals: ApprovalRequest[];
   messages: AgentChatMessage[];
   liveEvents: LiveTelemetryEvent[];
@@ -143,6 +147,8 @@ const EMPTY_STATE: DashboardStateData = {
   members: [],
   permissionTiers: cloneDefaultPermissionTiers(),
   customCapabilities: DEFAULT_CUSTOM_CAPABILITIES,
+  llmProviders: [],
+  swarmRuns: [],
   approvals: [],
   messages: [],
   liveEvents: [],
@@ -187,6 +193,7 @@ interface DashboardContextValue {
   setStudioDraft: React.Dispatch<React.SetStateAction<StudioDraft>>;
   resetStudioDraft: () => void;
   pendingApprovalsCount: number;
+  runningSwarmsCount: number;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -307,6 +314,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           customCapabilities: Array.isArray(json.customCapabilities)
             ? json.customCapabilities
             : DEFAULT_CUSTOM_CAPABILITIES,
+          llmProviders: Array.isArray(json.llmProviders) ? json.llmProviders : [],
+          swarmRuns: Array.isArray(json.swarmRuns) ? json.swarmRuns : [],
           approvals: json.approvals || [],
           messages: json.messages || [],
           liveEvents: json.liveEvents || [],
@@ -331,14 +340,20 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     }
   }, [authLoading, user?.id, refresh]);
 
-  // Live 12-second telemetry sync so MCP events from Antigravity/external LLMs appear automatically
+  const runningSwarmsCount = useMemo(
+    () => data.swarmRuns.filter((r) => r.status === "running").length,
+    [data.swarmRuns]
+  );
+
+  // Fast 4-second live telemetry polling when an MCP swarm is actively running, 10s when idle
   useEffect(() => {
     if (!user) return;
+    const intervalMs = runningSwarmsCount > 0 ? 4000 : 10000;
     const id = window.setInterval(() => {
       refresh(true);
-    }, 12000);
+    }, intervalMs);
     return () => window.clearInterval(id);
-  }, [user, refresh]);
+  }, [user, runningSwarmsCount, refresh]);
 
   const postAction = useCallback(
     async <T = Record<string, unknown>>(action: string, payload: Record<string, unknown> = {}) => {
@@ -364,6 +379,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           members: json.members ?? prev.members,
           permissionTiers: json.permissionTiers ?? prev.permissionTiers,
           customCapabilities: json.customCapabilities ?? prev.customCapabilities,
+          llmProviders: json.llmProviders ?? prev.llmProviders,
+          swarmRuns: json.swarmRuns ?? prev.swarmRuns,
           approvals: json.approvals ?? prev.approvals,
           messages: json.messages ?? prev.messages,
           liveEvents: json.liveEvents ?? prev.liveEvents,
@@ -447,6 +464,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     setStudioDraft,
     resetStudioDraft,
     pendingApprovalsCount,
+    runningSwarmsCount,
   };
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;

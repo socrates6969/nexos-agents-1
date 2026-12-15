@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
+  appendSwarmRunStep,
+  createLiveSwarmRun,
   ensureWorkspaceDefaults,
   findWorkspaceTier,
   getSessionUser,
@@ -9,22 +11,32 @@ import {
   hasRolePermission,
   recordLiveTelemetry,
   runNeuralMeshEngine,
+  toPublicLlmProviders,
   toPublicUser,
   updateUser,
   type UserAgentRecord,
 } from "@/lib/auth-server";
 import {
+  invokeConnectedLlm,
+  maskSecretKey,
+  testLlmProviderConnection,
+} from "@/lib/llm-provider-client";
+import {
   BUILT_IN_CAPABILITIES,
+  LLM_PROVIDER_CATALOG,
   TIER_BADGE_COLORS,
   type ApprovalRequest,
   type BuiltInPermissionKey,
+  type ConnectedLlmProvider,
   type ConsensusProtocol,
   type CustomCapabilityCategory,
   type CustomCapabilitySpec,
+  type LlmProviderId,
   type PermissionRole,
   type QueenType,
   type RolePermissionSpec,
   type SubAgentSpec,
+  type SwarmRunRecord,
   type SwarmTopology,
   type WorkspaceApiKey,
   type WorkspaceMember,
@@ -103,6 +115,8 @@ export async function GET() {
       members: user.members || [],
       permissionTiers: getWorkspacePermissionTiers(user),
       customCapabilities: getWorkspaceCustomCapabilities(user),
+      llmProviders: toPublicLlmProviders(user),
+      swarmRuns: user.swarmRuns || [],
       approvals: user.approvals || [],
       messages: user.messages || [],
       liveEvents: user.liveEvents || [],
@@ -931,7 +945,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, approval: reqItem, approvals: user.approvals });
   }
 
-  // 9. REAL-TIME CHAT WITH AGENTS & NEURAL MESH
+  // 9. REAL-TIME CHAT WITH AGENTS & NEURAL MESH (Invokes Connected BYOK LLM When Linked!)
   if (action === "send_chat") {
     if (!hasRolePermission(actingRole, "chatAndInvokeAgents", user)) {
       return NextResponse.json({ error: `Role '${actingTier.label}' cannot send commands to agents.` }, { status: 403 });
@@ -941,6 +955,10 @@ export async function POST(req: Request) {
     const agentId = String(body.agentId || "neural-mesh");
     const ag = user.agents.find((a) => a.id === agentId);
     const agentName = ag ? ag.name : "Nexos Neural Mesh";
+    const preferredProvider =
+      typeof body.preferredProvider === "string" && LLM_PROVIDER_CATALOG.some((p) => p.id === body.preferredProvider)
+        ? (body.preferredProvider as LlmProviderId)
+        : undefined;
 
     const userMsg = {
       id: `msg_${crypto.randomBytes(4).toString("hex")}`,
@@ -954,29 +972,63 @@ export async function POST(req: Request) {
     };
 
     const solved = runNeuralMeshEngine(user, content, ag?.subAgents?.[0]?.role || ag?.architecture);
-    const replyText = [
-      solved.engramHit
-        ? `⚡ Reflex Cache Hit ($0 · 3.1 µs) — Recalled verified solution [${solved.matchedEngrams[0].key}]: "${solved.matchedEngrams[0].value}"`
-        : `Routed via Hebbwise + KAN Spline Router to ${solved.routedModel} (-${solved.savingsPct}% vs GPT-6.3 Astra).`,
-      solved.hazards.length > 0
-        ? `ObstaclePredictor locked ${solved.hazards.map((h) => h.id).join(", ")}: ${solved.hazards[0].mitigation}`
-        : `Pre-flight checks clean. Queued for connected Antigravity / MCP session via nexos_agent_inbox.`,
-      `Active Neural Mesh programs engaged: ${solved.matchedPrograms
-        .slice(0, 3)
-        .map((p) => p.name)
-        .join(", ")}.`,
-    ].join(" ");
+    let liveCall = null;
+    if (!solved.engramHit && (user.llmProviders || []).some((p) => p.enabled)) {
+      liveCall = await invokeConnectedLlm(user.llmProviders || [], {
+        prompt: content,
+        systemPrompt: [
+          `You are ${agentName} running inside Nexos Neural Mesh.`,
+          ag?.useCase ? `Mission: ${ag.useCase}` : "",
+          solved.hazards.length > 0
+            ? `Pre-flight hazards to respect: ${solved.hazards.map((h) => `${h.id}: ${h.mitigation}`).join(" | ")}`
+            : "",
+          "Respond concisely and practically to the user's real-time dashboard steering message.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        preferredProvider,
+        routedModelHint: solved.routedModel,
+        maxTokens: 320,
+      });
+    }
+
+    const replyText = liveCall
+      ? liveCall.reply
+      : [
+          solved.engramHit
+            ? `⚡ Reflex Cache Hit ($0 · 3.1 µs) — Recalled verified solution [${solved.matchedEngrams[0].key}]: "${solved.matchedEngrams[0].value}"`
+            : `Routed via Hebbwise + KAN Spline Router to ${solved.routedModel} (-${solved.savingsPct}% vs GPT-6.3 Astra).`,
+          solved.hazards.length > 0
+            ? `ObstaclePredictor locked ${solved.hazards.map((h) => h.id).join(", ")}: ${solved.hazards[0].mitigation}`
+            : `Pre-flight checks clean. Queued for connected editor / MCP session via nexos_agent_inbox.`,
+          `Active Neural Mesh programs engaged: ${solved.matchedPrograms
+            .slice(0, 3)
+            .map((p) => p.name)
+            .join(", ")}.`,
+        ].join(" ");
+
+    const replyModel = liveCall ? `${liveCall.providerLabel} · ${liveCall.model}` : solved.routedModel;
+    const replyCost = liveCall ? liveCall.costUsd : solved.engramHit ? 0 : 0.0014;
+    const replySaved = liveCall ? liveCall.savedUsd : solved.engramHit ? 0.024 : 0.0098;
+    const replySavingsPct =
+      liveCall && liveCall.baselineFlagshipCostUsd > 0
+        ? Math.round((liveCall.savedUsd / liveCall.baselineFlagshipCostUsd) * 100)
+        : solved.savingsPct;
 
     const replyMsg = {
       id: `msg_${crypto.randomBytes(4).toString("hex")}`,
       agentId,
       agentName,
       sender: ag ? ("agent" as const) : ("neural-mesh" as const),
-      senderLabel: ag ? `${ag.name} (via Neural Mesh)` : "Neural Mesh Core",
+      senderLabel: liveCall
+        ? `${agentName} (${liveCall.providerLabel})`
+        : ag
+        ? `${ag.name} (via Neural Mesh)`
+        : "Neural Mesh Core",
       content: replyText,
-      routedModel: solved.routedModel,
-      tokensSavedPct: solved.savingsPct,
-      costUsd: solved.engramHit ? 0 : 0.0014,
+      routedModel: replyModel,
+      tokensSavedPct: replySavingsPct,
+      costUsd: replyCost,
       timestamp: new Date().toISOString(),
     };
 
@@ -985,13 +1037,13 @@ export async function POST(req: Request) {
       agentId,
       agentName,
       source: "dashboard",
-      action: `Real-time chat: "${content.slice(0, 64)}"`,
-      routedModel: solved.routedModel,
-      promptTokens: solved.engramHit ? 0 : 215,
-      completionTokens: solved.engramHit ? 0 : 118,
-      costUsd: solved.engramHit ? 0 : 0.0014,
-      savedUsd: solved.engramHit ? 0.024 : 0.0098,
-      latencyMs: solved.engramHit ? 3.1 : 210,
+      action: `${liveCall ? `[${liveCall.providerLabel}] ` : ""}Real-time chat: "${content.slice(0, 56)}"`,
+      routedModel: replyModel,
+      promptTokens: liveCall ? liveCall.promptTokens : solved.engramHit ? 0 : 215,
+      completionTokens: liveCall ? liveCall.completionTokens : solved.engramHit ? 0 : 118,
+      costUsd: replyCost,
+      savedUsd: replySaved,
+      latencyMs: liveCall ? liveCall.latencyMs : solved.engramHit ? 3.1 : 210,
       engramHit: solved.engramHit,
       status: "completed",
     });
@@ -1001,8 +1053,323 @@ export async function POST(req: Request) {
       ok: true,
       messages: user.messages,
       liveEvents: user.liveEvents,
+      llmProviders: toPublicLlmProviders(user),
       neuralMeshAnalysis: solved,
+      usedLiveLlm: Boolean(liveCall),
     });
+  }
+
+  // 9B. BYOK LLM PROVIDER CONNECTIONS (GEMINI, CLAUDE, OPENAI/CODEX, GROK, DEEPSEEK, OPENROUTER, OLLAMA)
+  if (action === "connect_llm_provider") {
+    if (!hasRolePermission(actingRole, "createOwnApiKey", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot connect LLM provider keys.` }, { status: 403 });
+    }
+    const providerId = String(body.providerId || "").trim() as LlmProviderId;
+    const spec = LLM_PROVIDER_CATALOG.find((p) => p.id === providerId);
+    if (!spec) {
+      return NextResponse.json({ error: `Unsupported LLM provider: ${providerId}` }, { status: 400 });
+    }
+    const rawKey = String(body.apiKey || "").trim();
+    const existing = (user.llmProviders || []).find((p) => p.id === providerId);
+    const effectiveKey = rawKey || existing?.apiKey || "";
+    if (spec.requiresKey && effectiveKey.length < 8) {
+      return NextResponse.json({ error: `Enter a valid ${spec.name} key (${spec.keyPrefixHint}).` }, { status: 400 });
+    }
+    const baseUrl = String(body.baseUrl || existing?.baseUrl || spec.defaultBaseUrl).trim().slice(0, 200);
+    const defaultModel = String(body.defaultModel || existing?.defaultModel || spec.defaultModel).trim().slice(0, 100);
+    const verifyNow = body.verifyNow !== false;
+
+    const testResult = verifyNow
+      ? await testLlmProviderConnection(providerId, effectiveKey, baseUrl)
+      : { verified: Boolean(existing?.verified), latencyMs: 0, detectedModels: [], message: "Saved API key." };
+
+    const record: ConnectedLlmProvider = {
+      id: providerId,
+      label: spec.name,
+      apiKey: effectiveKey,
+      apiKeyPreview: maskSecretKey(effectiveKey),
+      baseUrl,
+      defaultModel,
+      enabled: body.enabled === false ? false : true,
+      verified: testResult.verified,
+      lastVerifiedAt: testResult.verified ? new Date().toISOString() : existing?.lastVerifiedAt,
+      lastError: testResult.verified ? undefined : testResult.message,
+      monthlySpendUsd: existing?.monthlySpendUsd || 0,
+      totalCalls: existing?.totalCalls || 0,
+      connectedAt: existing?.connectedAt || new Date().toISOString(),
+    };
+
+    user.llmProviders = [record, ...(user.llmProviders || []).filter((p) => p.id !== providerId)];
+    recordLiveTelemetry(user, {
+      agentId: "neural-mesh",
+      agentName: `${spec.shortName} BYOK Connector`,
+      source: "dashboard",
+      action: `Linked ${spec.name} (${defaultModel}) · ${testResult.verified ? "Live Verified" : "Saved"}`,
+      routedModel: defaultModel,
+      promptTokens: 0,
+      completionTokens: 0,
+      costUsd: 0,
+      savedUsd: 0,
+      latencyMs: testResult.latencyMs || 5,
+      engramHit: false,
+      status: "completed",
+    });
+    updateUser(user);
+    return NextResponse.json({
+      ok: true,
+      testResult,
+      llmProviders: toPublicLlmProviders(user),
+      liveEvents: user.liveEvents,
+    });
+  }
+
+  if (action === "test_llm_provider") {
+    const providerId = String(body.providerId || "").trim() as LlmProviderId;
+    const existing = (user.llmProviders || []).find((p) => p.id === providerId);
+    if (!existing) return NextResponse.json({ error: "Provider not connected yet." }, { status: 404 });
+    const testResult = await testLlmProviderConnection(providerId, existing.apiKey, existing.baseUrl);
+    existing.verified = testResult.verified;
+    existing.lastVerifiedAt = testResult.verified ? new Date().toISOString() : existing.lastVerifiedAt;
+    existing.lastError = testResult.verified ? undefined : testResult.message;
+    updateUser(user);
+    return NextResponse.json({ ok: true, testResult, llmProviders: toPublicLlmProviders(user) });
+  }
+
+  if (action === "toggle_llm_provider") {
+    const providerId = String(body.providerId || "").trim() as LlmProviderId;
+    const existing = (user.llmProviders || []).find((p) => p.id === providerId);
+    if (!existing) return NextResponse.json({ error: "Provider not connected." }, { status: 404 });
+    existing.enabled = !existing.enabled;
+    updateUser(user);
+    return NextResponse.json({ ok: true, llmProviders: toPublicLlmProviders(user) });
+  }
+
+  if (action === "remove_llm_provider") {
+    if (!hasRolePermission(actingRole, "createOwnApiKey", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot remove LLM provider keys.` }, { status: 403 });
+    }
+    const providerId = String(body.providerId || "").trim() as LlmProviderId;
+    user.llmProviders = (user.llmProviders || []).filter((p) => p.id !== providerId);
+    updateUser(user);
+    return NextResponse.json({ ok: true, llmProviders: toPublicLlmProviders(user) });
+  }
+
+  // 9C. LIVE SWARM RUNS — LAUNCH, REAL-TIME STEERING & PAUSE/RESUME CONTROL
+  if (action === "start_swarm_run") {
+    if (!hasRolePermission(actingRole, "chatAndInvokeAgents", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot start swarm runs.` }, { status: 403 });
+    }
+    const agentId = typeof body.agentId === "string" ? body.agentId : undefined;
+    const ag = agentId ? user.agents.find((a) => a.id === agentId) : user.agents[0];
+    const objective = String(body.objective || ag?.useCase || "Autonomous Neural Mesh swarm run").trim().slice(0, 300);
+    const preferredProvider =
+      typeof body.preferredProvider === "string" && LLM_PROVIDER_CATALOG.some((p) => p.id === body.preferredProvider)
+        ? (body.preferredProvider as LlmProviderId)
+        : undefined;
+
+    const run = createLiveSwarmRun(user, {
+      objective,
+      architecture: ag?.architecture || "swarm",
+      topology: ag?.topology || "hierarchical-mesh",
+      originEditor: String(body.originEditor || "Nexos Dashboard"),
+      agentId: ag?.id,
+      agentName: ag?.name || "Neural Mesh Live Swarm",
+      workerCount: ag?.workerCount || ag?.subAgents?.length || 4,
+      connectedProvider: preferredProvider,
+      workers: ag?.subAgents?.map((s, idx) => ({
+        id: s.id,
+        name: s.name,
+        role: s.role,
+        model: idx === 0 ? "claude-sonnet-4-20250514" : "gemini-2.5-flash",
+        provider: preferredProvider || (idx === 0 ? "anthropic" : "gemini"),
+        status: idx === 0 ? "working" : "waiting",
+        currentTask: s.useCase,
+        promptTokens: idx === 0 ? 190 : 0,
+        completionTokens: idx === 0 ? 95 : 0,
+        costUsd: idx === 0 ? 0.0008 : 0,
+        savedUsd: idx === 0 ? 0.0058 : 0,
+        lastUpdateAt: new Date().toISOString(),
+      })),
+    });
+
+    // If user linked an LLM provider, execute an immediate real first step!
+    const liveCall = await invokeConnectedLlm(user.llmProviders || [], {
+      prompt: `Break down and begin executing this mission across your specialist workers:\n${objective}`,
+      systemPrompt: `You are ${run.agentName} (${run.architecture}, ${run.topology}). Give a concise 3-bullet execution update.`,
+      preferredProvider,
+      maxTokens: 240,
+    });
+    if (liveCall) {
+      appendSwarmRunStep(user, run.id, {
+        workerName: run.workers[0]?.name || "Coordinator",
+        action: `Live execution via ${liveCall.providerLabel}`,
+        detail: liveCall.reply.slice(0, 280),
+        model: liveCall.model,
+        provider: liveCall.provider,
+        workerStatus: "working",
+        promptTokens: liveCall.promptTokens,
+        completionTokens: liveCall.completionTokens,
+        costUsd: liveCall.costUsd,
+        savedUsd: liveCall.savedUsd,
+      });
+    }
+
+    recordLiveTelemetry(user, {
+      agentId: ag?.id || run.id,
+      agentName: run.agentName,
+      source: "swarm",
+      action: `Started live ${run.architecture} (${run.workers.length} workers): "${objective.slice(0, 48)}"`,
+      routedModel: liveCall ? `${liveCall.providerLabel} · ${liveCall.model}` : "hebbwise-kan-router",
+      promptTokens: liveCall ? liveCall.promptTokens : run.totalPromptTokens,
+      completionTokens: liveCall ? liveCall.completionTokens : run.totalCompletionTokens,
+      costUsd: liveCall ? liveCall.costUsd : run.totalCostUsd,
+      savedUsd: liveCall ? liveCall.savedUsd : run.totalSavedUsd,
+      latencyMs: liveCall ? liveCall.latencyMs : 44,
+      engramHit: false,
+      status: "running",
+    });
+    updateUser(user);
+    return NextResponse.json({
+      ok: true,
+      swarmRun: run,
+      swarmRuns: user.swarmRuns,
+      llmProviders: toPublicLlmProviders(user),
+      liveEvents: user.liveEvents,
+    });
+  }
+
+  if (action === "steer_swarm_run") {
+    if (!hasRolePermission(actingRole, "chatAndInvokeAgents", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot steer running swarms.` }, { status: 403 });
+    }
+    const runId = String(body.runId || "");
+    const message = String(body.message || "").trim().slice(0, 1200);
+    if (!message) return NextResponse.json({ error: "Enter a message or instruction for the swarm." }, { status: 400 });
+    const run = (user.swarmRuns || []).find((r) => r.id === runId);
+    if (!run) return NextResponse.json({ error: "Swarm run not found." }, { status: 404 });
+
+    const preferredProvider =
+      typeof body.preferredProvider === "string" && LLM_PROVIDER_CATALOG.some((p) => p.id === body.preferredProvider)
+        ? (body.preferredProvider as LlmProviderId)
+        : undefined;
+
+    const targetAgentId = run.agentId || run.id;
+    const userMsg = {
+      id: `msg_${crypto.randomBytes(4).toString("hex")}`,
+      agentId: targetAgentId,
+      agentName: run.agentName,
+      sender: "user" as const,
+      senderLabel: `${user.name} → ${run.originEditor}`,
+      content: `[SWARM ${run.id}] ${message}`,
+      timestamp: new Date().toISOString(),
+      deliveredToMcp: false,
+    };
+
+    const solved = runNeuralMeshEngine(user, message, run.workers[0]?.role);
+    const liveCall =
+      !solved.engramHit && (user.llmProviders || []).some((p) => p.enabled)
+        ? await invokeConnectedLlm(user.llmProviders || [], {
+            prompt: `User steering instruction for active swarm "${run.agentName}" (objective: ${run.objective}):\n${message}`,
+            systemPrompt: `You are coordinating the live swarm "${run.agentName}" connected to ${run.originEditor}. Acknowledge the user's instruction and state the immediate next worker action concisely.`,
+            preferredProvider,
+            routedModelHint: solved.routedModel,
+            maxTokens: 260,
+          })
+        : null;
+
+    const ackDetail = liveCall
+      ? liveCall.reply
+      : solved.engramHit
+      ? `⚡ Reflex Cache Hit ($0 · 3.1 µs) — Applied engram [${solved.matchedEngrams[0].key}] and queued steering for ${run.originEditor} via nexos_swarm_communicate.`
+      : `Queued real-time steering for ${run.originEditor} (${run.workers[0]?.name || "Queen"}) routed to ${solved.routedModel} (-${solved.savingsPct}% vs flagship).`;
+
+    appendSwarmRunStep(user, run.id, {
+      workerName: run.workers[0]?.name || "Swarm Coordinator",
+      action: `Steered by ${user.name}: "${message.slice(0, 64)}"`,
+      detail: ackDetail,
+      model: liveCall ? `${liveCall.providerLabel} · ${liveCall.model}` : solved.routedModel,
+      provider: liveCall ? liveCall.provider : "nexos-mesh",
+      workerStatus: run.status === "paused" ? "paused" : "working",
+      promptTokens: liveCall ? liveCall.promptTokens : solved.engramHit ? 0 : 185,
+      completionTokens: liveCall ? liveCall.completionTokens : solved.engramHit ? 0 : 104,
+      costUsd: liveCall ? liveCall.costUsd : solved.engramHit ? 0 : 0.0011,
+      savedUsd: liveCall ? liveCall.savedUsd : solved.engramHit ? 0.021 : 0.0086,
+      engramHit: solved.engramHit && !liveCall,
+    });
+    run.unreadSteeringCount = (run.unreadSteeringCount || 0) + 1;
+
+    const replyMsg = {
+      id: `msg_${crypto.randomBytes(4).toString("hex")}`,
+      agentId: targetAgentId,
+      agentName: run.agentName,
+      sender: "agent" as const,
+      senderLabel: liveCall ? `${run.agentName} (${liveCall.providerLabel})` : `${run.agentName} (Live Swarm)`,
+      content: ackDetail,
+      routedModel: liveCall ? `${liveCall.providerLabel} · ${liveCall.model}` : solved.routedModel,
+      tokensSavedPct:
+        liveCall && liveCall.baselineFlagshipCostUsd > 0
+          ? Math.round((liveCall.savedUsd / liveCall.baselineFlagshipCostUsd) * 100)
+          : solved.savingsPct,
+      costUsd: liveCall ? liveCall.costUsd : solved.engramHit ? 0 : 0.0011,
+      timestamp: new Date().toISOString(),
+    };
+
+    user.messages = [...(user.messages || []), userMsg, replyMsg].slice(-80);
+    recordLiveTelemetry(user, {
+      agentId: targetAgentId,
+      agentName: run.agentName,
+      source: "dashboard",
+      action: `Steered live swarm ${run.id}: "${message.slice(0, 56)}"`,
+      routedModel: replyMsg.routedModel || "hebbwise-kan-router",
+      promptTokens: liveCall ? liveCall.promptTokens : solved.engramHit ? 0 : 185,
+      completionTokens: liveCall ? liveCall.completionTokens : solved.engramHit ? 0 : 104,
+      costUsd: replyMsg.costUsd || 0,
+      savedUsd: liveCall ? liveCall.savedUsd : 0.009,
+      latencyMs: liveCall ? liveCall.latencyMs : 28,
+      engramHit: solved.engramHit && !liveCall,
+      status: "completed",
+    });
+
+    updateUser(user);
+    return NextResponse.json({
+      ok: true,
+      swarmRun: run,
+      swarmRuns: user.swarmRuns,
+      messages: user.messages,
+      llmProviders: toPublicLlmProviders(user),
+      liveEvents: user.liveEvents,
+      usedLiveLlm: Boolean(liveCall),
+    });
+  }
+
+  if (action === "control_swarm_run") {
+    if (!hasRolePermission(actingRole, "chatAndInvokeAgents", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot control swarm runs.` }, { status: 403 });
+    }
+    const runId = String(body.runId || "");
+    const command = String(body.command || "pause");
+    const run = (user.swarmRuns || []).find((r) => r.id === runId);
+    if (!run) return NextResponse.json({ error: "Swarm run not found." }, { status: 404 });
+
+    const nextStatus: SwarmRunRecord["status"] =
+      command === "resume" ? "running" : command === "complete" ? "completed" : "paused";
+    run.status = nextStatus;
+    run.updatedAt = new Date().toISOString();
+    run.workers.forEach((w) => {
+      if (nextStatus === "completed") w.status = "completed";
+      else if (nextStatus === "paused" && w.status === "working") w.status = "paused";
+      else if (nextStatus === "running" && w.status === "paused") w.status = "working";
+    });
+    appendSwarmRunStep(user, run.id, {
+      workerName: "Dashboard Control",
+      action: `Swarm ${nextStatus} by ${user.name}`,
+      detail: `Synced live state (${nextStatus}) to ${run.originEditor} via nexos_swarm_communicate.`,
+      model: "mcp-control-plane",
+      workerStatus: nextStatus === "completed" ? "completed" : nextStatus === "paused" ? "paused" : "working",
+      runStatus: nextStatus,
+    });
+    updateUser(user);
+    return NextResponse.json({ ok: true, swarmRun: run, swarmRuns: user.swarmRuns });
   }
 
   // 10. REAL-TIME NEURAL MESH PROBLEM SOLVER, PROMPT CRAFTER & AUTONOMOUS AGENT SPAWNER

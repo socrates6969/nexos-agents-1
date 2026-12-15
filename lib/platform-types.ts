@@ -527,3 +527,229 @@ export interface CustomTrainingDataset {
   linkedAgentIds: string[];
   createdAt: string;
 }
+
+// ============================================================================
+// BYOK LLM Provider Connections (Gemini, Claude, OpenAI/Codex, Grok, DeepSeek, OpenRouter, Ollama)
+// ============================================================================
+export type LlmProviderId =
+  | "gemini"
+  | "anthropic"
+  | "openai"
+  | "xai"
+  | "deepseek"
+  | "openrouter"
+  | "ollama";
+
+export interface LlmProviderCatalogSpec {
+  id: LlmProviderId;
+  name: string;
+  shortName: string;
+  tagline: string;
+  keyPrefixHint: string;
+  docsUrl: string;
+  defaultBaseUrl: string;
+  requiresKey: boolean;
+  defaultModel: string;
+  models: { id: string; label: string; inputPer1M: number; outputPer1M: number }[];
+}
+
+export const LLM_PROVIDER_CATALOG: LlmProviderCatalogSpec[] = [
+  {
+    id: "gemini",
+    name: "Google Gemini API",
+    shortName: "Gemini",
+    tagline: "Fast & multimodal Gemini models for Antigravity, reflex routing, and high-throughput swarms.",
+    keyPrefixHint: "AIza...",
+    docsUrl: "https://aistudio.google.com/apikey",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    requiresKey: true,
+    defaultModel: "gemini-2.5-flash",
+    models: [
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Fast / Low Cost)", inputPer1M: 0.3, outputPer1M: 2.5 },
+      { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Advanced Reasoning)", inputPer1M: 1.25, outputPer1M: 10.0 },
+      { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash (Ultra-Low Latency)", inputPer1M: 0.1, outputPer1M: 0.4 },
+    ],
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic Claude API",
+    shortName: "Claude",
+    tagline: "High-precision Claude Sonnet & Opus models for software architecture, refactoring, and security audits.",
+    keyPrefixHint: "sk-ant-...",
+    docsUrl: "https://console.anthropic.com/settings/keys",
+    defaultBaseUrl: "https://api.anthropic.com/v1",
+    requiresKey: true,
+    defaultModel: "claude-sonnet-4-20250514",
+    models: [
+      { id: "claude-sonnet-4-20250514", label: "Claude Sonnet 4 (Balanced Coding)", inputPer1M: 3.0, outputPer1M: 15.0 },
+      { id: "claude-opus-4-20250514", label: "Claude Opus 4 (Deep Architecture)", inputPer1M: 15.0, outputPer1M: 75.0 },
+      { id: "claude-3-5-haiku-latest", label: "Claude Haiku (Fast Classification)", inputPer1M: 0.8, outputPer1M: 4.0 },
+    ],
+  },
+  {
+    id: "openai",
+    name: "OpenAI & Codex API",
+    shortName: "OpenAI / Codex",
+    tagline: "GPT-5.3 Codex, GPT-4o, and o3 reasoning models for autonomous coding swarms and tool execution.",
+    keyPrefixHint: "sk-proj-... / sk-...",
+    docsUrl: "https://platform.openai.com/api-keys",
+    defaultBaseUrl: "https://api.openai.com/v1",
+    requiresKey: true,
+    defaultModel: "gpt-4o-mini",
+    models: [
+      { id: "gpt-4o-mini", label: "GPT-4o Mini (Fast / Economical)", inputPer1M: 0.15, outputPer1M: 0.6 },
+      { id: "gpt-4o", label: "GPT-4o (Flagship General + Code)", inputPer1M: 2.5, outputPer1M: 10.0 },
+      { id: "codex-mini-latest", label: "OpenAI Codex Mini (Agentic Coding)", inputPer1M: 1.5, outputPer1M: 6.0 },
+      { id: "o3-mini", label: "OpenAI o3-mini (Formal Reasoning)", inputPer1M: 1.1, outputPer1M: 4.4 },
+    ],
+  },
+  {
+    id: "xai",
+    name: "xAI Grok API",
+    shortName: "Grok",
+    tagline: "Grok 3 & Grok Code models with fast real-time reasoning and declarative agent workflows.",
+    keyPrefixHint: "xai-...",
+    docsUrl: "https://console.x.ai/",
+    defaultBaseUrl: "https://api.x.ai/v1",
+    requiresKey: true,
+    defaultModel: "grok-3-mini",
+    models: [
+      { id: "grok-3-mini", label: "Grok 3 Mini (Fast Reasoning)", inputPer1M: 0.3, outputPer1M: 0.5 },
+      { id: "grok-3", label: "Grok 3 (Flagship)", inputPer1M: 3.0, outputPer1M: 15.0 },
+    ],
+  },
+  {
+    id: "deepseek",
+    name: "DeepSeek API",
+    shortName: "DeepSeek",
+    tagline: "Ultra-low-cost DeepSeek-V3 and DeepSeek-R1 reasoning models for massive parallel swarms.",
+    keyPrefixHint: "sk-...",
+    docsUrl: "https://platform.deepseek.com/api_keys",
+    defaultBaseUrl: "https://api.deepseek.com/v1",
+    requiresKey: true,
+    defaultModel: "deepseek-chat",
+    models: [
+      { id: "deepseek-chat", label: "DeepSeek-V3 (Ultra-Low Cost)", inputPer1M: 0.27, outputPer1M: 1.1 },
+      { id: "deepseek-reasoner", label: "DeepSeek-R1 (Deep Math & Code)", inputPer1M: 0.55, outputPer1M: 2.19 },
+    ],
+  },
+  {
+    id: "openrouter",
+    name: "OpenRouter Gateway",
+    shortName: "OpenRouter",
+    tagline: "Route across 300+ Gemini, Claude, OpenAI, Llama, and Qwen models through a single API key.",
+    keyPrefixHint: "sk-or-v1-...",
+    docsUrl: "https://openrouter.ai/keys",
+    defaultBaseUrl: "https://openrouter.ai/api/v1",
+    requiresKey: true,
+    defaultModel: "google/gemini-2.5-flash",
+    models: [
+      { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash via OpenRouter", inputPer1M: 0.3, outputPer1M: 2.5 },
+      { id: "anthropic/claude-sonnet-4", label: "Claude Sonnet 4 via OpenRouter", inputPer1M: 3.0, outputPer1M: 15.0 },
+      { id: "openai/gpt-4o-mini", label: "GPT-4o Mini via OpenRouter", inputPer1M: 0.15, outputPer1M: 0.6 },
+    ],
+  },
+  {
+    id: "ollama",
+    name: "Local Ollama / OpenAI-Compatible",
+    shortName: "Ollama / Local",
+    tagline: "Run zero-cost local models (Qwen, DeepSeek, Llama) or self-hosted vLLM endpoints.",
+    keyPrefixHint: "Optional (blank for local Ollama)",
+    docsUrl: "https://ollama.com/library",
+    defaultBaseUrl: "http://127.0.0.1:11434/v1",
+    requiresKey: false,
+    defaultModel: "qwen2.5-coder:14b",
+    models: [
+      { id: "qwen2.5-coder:14b", label: "Qwen 2.5 Coder 14B ($0 Local)", inputPer1M: 0, outputPer1M: 0 },
+      { id: "deepseek-r1:14b", label: "DeepSeek R1 14B ($0 Local)", inputPer1M: 0, outputPer1M: 0 },
+      { id: "llama3.3:70b", label: "Llama 3.3 70B ($0 Local)", inputPer1M: 0, outputPer1M: 0 },
+    ],
+  },
+];
+
+export interface ConnectedLlmProvider {
+  id: LlmProviderId;
+  label: string;
+  apiKey: string;
+  apiKeyPreview: string;
+  baseUrl: string;
+  defaultModel: string;
+  enabled: boolean;
+  verified: boolean;
+  lastVerifiedAt?: string;
+  lastError?: string;
+  monthlySpendUsd: number;
+  totalCalls: number;
+  connectedAt: string;
+}
+
+export type PublicConnectedLlmProvider = Omit<ConnectedLlmProvider, "apiKey">;
+
+// ============================================================================
+// Live MCP Swarm / Agent Run Sessions (Real-Time Activity, Cost & Steering)
+// ============================================================================
+export interface SwarmWorkerState {
+  id: string;
+  name: string;
+  role: string;
+  model: string;
+  provider: LlmProviderId | "nexos-mesh";
+  status: "working" | "waiting" | "paused" | "completed" | "blocked";
+  currentTask: string;
+  promptTokens: number;
+  completionTokens: number;
+  costUsd: number;
+  savedUsd: number;
+  lastUpdateAt: string;
+}
+
+export interface SwarmRunStep {
+  id: string;
+  workerName: string;
+  action: string;
+  detail: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  costUsd: number;
+  savedUsd: number;
+  engramHit: boolean;
+  timestamp: string;
+}
+
+export interface SwarmRunRecord {
+  id: string;
+  objective: string;
+  architecture: "deep-agent" | "nexos-graph" | "swarm" | "hive-mind";
+  topology: SwarmTopology;
+  originEditor: string;
+  agentId?: string;
+  agentName: string;
+  commandSlug: string;
+  status: "running" | "paused" | "completed" | "awaiting_approval";
+  connectedProvider?: LlmProviderId | "nexos-mesh";
+  startedAt: string;
+  updatedAt: string;
+  totalPromptTokens: number;
+  totalCompletionTokens: number;
+  totalCostUsd: number;
+  baselineFlagshipCostUsd: number;
+  totalSavedUsd: number;
+  workers: SwarmWorkerState[];
+  steps: SwarmRunStep[];
+  unreadSteeringCount?: number;
+}
+
+export function buildAgentCommandSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 44) || "nexos-agent"
+  );
+}
+
+export function buildAgentPromptName(name: string): string {
+  return `run_${buildAgentCommandSlug(name).replace(/-/g, "_")}`;
+}
