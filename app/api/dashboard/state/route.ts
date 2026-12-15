@@ -2,7 +2,10 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
   ensureWorkspaceDefaults,
+  findWorkspaceTier,
   getSessionUser,
+  getWorkspaceCustomCapabilities,
+  getWorkspacePermissionTiers,
   hasRolePermission,
   recordLiveTelemetry,
   runNeuralMeshEngine,
@@ -11,11 +14,16 @@ import {
   type UserAgentRecord,
 } from "@/lib/auth-server";
 import {
-  PERMISSION_TIERS,
+  BUILT_IN_CAPABILITIES,
+  TIER_BADGE_COLORS,
   type ApprovalRequest,
+  type BuiltInPermissionKey,
   type ConsensusProtocol,
+  type CustomCapabilityCategory,
+  type CustomCapabilitySpec,
   type PermissionRole,
   type QueenType,
+  type RolePermissionSpec,
   type SubAgentSpec,
   type SwarmTopology,
   type WorkspaceApiKey,
@@ -25,7 +33,18 @@ import { recommendTrainingPacks } from "@/lib/training-packs";
 import { NEURAL_MESH_MANIFEST } from "@/lib/neural-mesh-catalog";
 
 const ALLOWED_ARCH = new Set(["deep-agent", "nexos-graph", "swarm", "hive-mind"]);
-const ALLOWED_ROLES = new Set<PermissionRole>(["owner", "admin", "architect", "operator", "viewer"]);
+const ALLOWED_BADGE_COLORS = new Set<string>(TIER_BADGE_COLORS.map((c) => c.id));
+const ALLOWED_CAP_CATEGORIES = new Set<CustomCapabilityCategory>([
+  "governance",
+  "agents",
+  "neural_mesh",
+  "mcp_tools",
+  "data_security",
+  "custom",
+]);
+const ALLOWED_RISK_LEVELS = new Set(["low", "medium", "high", "critical"]);
+const ALLOWED_MEMBER_STATUSES = new Set<WorkspaceMember["status"]>(["active", "invited", "suspended"]);
+const BUILT_IN_PERM_KEYS = new Set<BuiltInPermissionKey>(BUILT_IN_CAPABILITIES.map((c) => c.key));
 const ALLOWED_TOPOLOGIES = new Set<SwarmTopology>([
   "hierarchical",
   "mesh",
@@ -47,6 +66,27 @@ function maskApiKey(k: string): string {
   return k.length <= 14 ? `${k.slice(0, 6)}••••` : `${k.slice(0, 12)}••••${k.slice(-4)}`;
 }
 
+function slugifyIdentifier(raw: string, prefix: string): string {
+  const clean = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 36);
+  return clean ? `${prefix}_${clean}` : `${prefix}_${crypto.randomBytes(3).toString("hex")}`;
+}
+
+function sanitizeOverrides(raw: unknown): Record<string, boolean> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = String(k || "").trim().slice(0, 64);
+    if (cleanKey && typeof v === "boolean") {
+      out[cleanKey] = v;
+    }
+  }
+  return out;
+}
+
 export async function GET() {
   const user = await getSessionUser();
   if (!user) {
@@ -61,6 +101,8 @@ export async function GET() {
       sharedMemory: user.sharedMemory,
       apiKeys: user.apiKeys || [],
       members: user.members || [],
+      permissionTiers: getWorkspacePermissionTiers(user),
+      customCapabilities: getWorkspaceCustomCapabilities(user),
       approvals: user.approvals || [],
       messages: user.messages || [],
       liveEvents: user.liveEvents || [],
@@ -108,15 +150,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Missing action parameter." }, { status: 400 });
   }
 
-  // Resolve acting team member role (defaults to owner for workspace account holder)
-  const actingRoleRaw = String(body.actingRole || "owner") as PermissionRole;
-  const actingRole: PermissionRole = ALLOWED_ROLES.has(actingRoleRaw) ? actingRoleRaw : "owner";
+  // Resolve acting team member role against workspace's built-in + custom permission tiers
+  const workspaceTiers = getWorkspacePermissionTiers(user);
+  const actingRoleRaw = String(body.actingRole || "owner").trim();
+  const actingTier = workspaceTiers.find((t) => t.id === actingRoleRaw) || findWorkspaceTier(user, "owner");
+  const actingRole: PermissionRole = actingTier.id;
 
   // 1. CREATE AGENT / SWARM / HIVE-MIND
   if (action === "create_agent") {
-    if (!hasRolePermission(actingRole, "createAndTrainAgents")) {
+    if (!hasRolePermission(actingRole, "createAndTrainAgents", user)) {
       return NextResponse.json(
-        { error: `Role '${PERMISSION_TIERS[actingRole].label}' cannot create agents.` },
+        { error: `Role '${actingTier.label}' cannot create agents.` },
         { status: 403 }
       );
     }
@@ -214,8 +258,8 @@ export async function POST(req: Request) {
 
   // 2. TRAIN HARNESS ON REPO, USER CODE, DATASETS, PUBLIC APIS, OR CURATED PACKS
   if (action === "train_harness") {
-    if (!hasRolePermission(actingRole, "createAndTrainAgents")) {
-      return NextResponse.json({ error: "Permission denied for harness training." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "createAndTrainAgents", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot train harnesses.` }, { status: 403 });
     }
     const agentId = String(body.agentId || "");
     const ag = user.agents.find((a) => a.id === agentId);
@@ -294,8 +338,8 @@ export async function POST(req: Request) {
   }
 
   if (action === "delete_agent") {
-    if (!hasRolePermission(actingRole, "createAndTrainAgents")) {
-      return NextResponse.json({ error: "Permission denied." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "createAndTrainAgents", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot delete agents.` }, { status: 403 });
     }
     const id = String(body.id || "");
     const before = user.agents.length;
@@ -340,20 +384,30 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, entry, sharedMemory: user.sharedMemory });
   }
 
-  // 6. MULTI-API-KEY MANAGEMENT
+  // 6. MULTI-API-KEY MANAGEMENT (Supports Built-In + Custom Permission Tiers)
   if (action === "create_api_key") {
-    if (!hasRolePermission(actingRole, "createOwnApiKey")) {
-      return NextResponse.json({ error: "Viewers cannot create API keys." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "createOwnApiKey", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot create API keys.` }, { status: 403 });
     }
     const keyName = String(body.name || "Antigravity MCP Key").trim().slice(0, 60);
-    const reqRole = String(body.role || "architect") as PermissionRole;
-    const role: PermissionRole = ALLOWED_ROLES.has(reqRole) ? reqRole : "architect";
-    if ((role === "owner" || role === "admin") && !hasRolePermission(actingRole, "manageTeamAndAllKeys")) {
-      return NextResponse.json({ error: "Only Owners/Admins can mint Owner or Admin API keys." }, { status: 403 });
+    const reqRoleRaw = String(body.role || "architect").trim();
+    const matchedKeyTier = workspaceTiers.find((t) => t.id === reqRoleRaw) || findWorkspaceTier(user, "architect");
+    const role: PermissionRole = matchedKeyTier.id;
+    const isPrivilegedTier =
+      role === "owner" ||
+      role === "admin" ||
+      matchedKeyTier.permissions.manageTeamAndAllKeys ||
+      matchedKeyTier.permissions.manageBilling;
+    if (isPrivilegedTier && !hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json(
+        { error: `Only roles with 'Manage Team & All Keys' can mint '${matchedKeyTier.label}' API keys.` },
+        { status: 403 }
+      );
     }
-    const rawCap = Number(body.monthlySpendCapUsd ?? 1000);
+    const rawCap = Number(body.monthlySpendCapUsd ?? matchedKeyTier.defaultMonthlySpendCapUsd ?? 1000);
     const cap = Number.isFinite(rawCap) ? Math.max(25, Math.min(250000, Math.round(rawCap))) : 1000;
-    const secretKey = `nx_live_${role.slice(0, 4)}_${crypto.randomBytes(14).toString("hex")}`;
+    const keySlug = role.replace(/[^a-z0-9]/gi, "").slice(0, 6) || "cust";
+    const secretKey = `nx_live_${keySlug}_${crypto.randomBytes(14).toString("hex")}`;
     const newKey: WorkspaceApiKey = {
       id: `key_${crypto.randomBytes(5).toString("hex")}`,
       name: keyName || "Scoped MCP Key",
@@ -372,8 +426,8 @@ export async function POST(req: Request) {
   }
 
   if (action === "revoke_api_key") {
-    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys")) {
-      return NextResponse.json({ error: "Only Owners or Admins can revoke workspace keys." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot revoke workspace keys.` }, { status: 403 });
     }
     const keyId = String(body.id || "");
     const target = (user.apiKeys || []).find((k) => k.id === keyId);
@@ -383,51 +437,421 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, apiKeys: user.apiKeys });
   }
 
-  // 7. TEAM MEMBERS & 5-TIER PERMISSIONS (RBAC)
+  // 7. CUSTOM TEAM MEMBERS & PER-MEMBER CAPABILITY OVERRIDES
   if (action === "add_member") {
-    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys")) {
-      return NextResponse.json({ error: "Only Owners or Admins can invite team members." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot add team members.` }, { status: 403 });
     }
     const email = String(body.email || "").trim().toLowerCase();
     const name = String(body.name || email.split("@")[0] || "Team Member").trim().slice(0, 60);
-    const roleRaw = String(body.role || "operator") as PermissionRole;
-    const role: PermissionRole = ALLOWED_ROLES.has(roleRaw) ? roleRaw : "operator";
+    const reqRoleRaw = String(body.role || "operator").trim();
+    const matchedTier = workspaceTiers.find((t) => t.id === reqRoleRaw) || findWorkspaceTier(user, "operator");
+    const statusRaw = String(body.status || "active") as WorkspaceMember["status"];
+    const status: WorkspaceMember["status"] = ALLOWED_MEMBER_STATUSES.has(statusRaw) ? statusRaw : "active";
     if (!email.includes("@")) return NextResponse.json({ error: "Valid email required." }, { status: 400 });
+    const title = String(body.title || matchedTier.label).trim().slice(0, 72);
+    const department = String(body.department || "Engineering").trim().slice(0, 60);
+    const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 240) : undefined;
+    const capabilityOverrides = sanitizeOverrides(body.capabilityOverrides);
+
     const member: WorkspaceMember = {
       id: `mem_${crypto.randomBytes(4).toString("hex")}`,
       name,
       email,
-      role,
-      status: "active",
+      title,
+      department,
+      role: matchedTier.id,
+      status,
+      capabilityOverrides,
+      notes,
       addedAt: new Date().toISOString(),
     };
     user.members = [...(user.members || []).filter((m) => m.email !== email), member];
+    recordLiveTelemetry(user, {
+      agentId: "neural-mesh",
+      agentName: "Workspace RBAC Engine",
+      source: "dashboard",
+      action: `Added member ${name} (${title} · ${matchedTier.label})`,
+      routedModel: "rbac-policy-engine",
+      promptTokens: 0,
+      completionTokens: 0,
+      costUsd: 0,
+      savedUsd: 0,
+      latencyMs: 3,
+      engramHit: false,
+      status: "completed",
+    });
     updateUser(user);
     return NextResponse.json({ ok: true, member, members: user.members });
   }
 
-  if (action === "update_member_role") {
-    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys")) {
-      return NextResponse.json({ error: "Only Owners or Admins can update member roles." }, { status: 403 });
+  if (action === "update_member") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot update team members.` }, { status: 403 });
     }
     const id = String(body.id || "");
-    const roleRaw = String(body.role || "") as PermissionRole;
-    if (!ALLOWED_ROLES.has(roleRaw)) return NextResponse.json({ error: "Invalid role." }, { status: 400 });
     const m = (user.members || []).find((x) => x.id === id);
     if (!m) return NextResponse.json({ error: "Member not found." }, { status: 404 });
-    m.role = roleRaw;
+
+    if (typeof body.name === "string" && body.name.trim()) {
+      m.name = body.name.trim().slice(0, 60);
+    }
+    if (typeof body.email === "string" && body.email.includes("@")) {
+      m.email = body.email.trim().toLowerCase().slice(0, 120);
+    }
+    if (typeof body.title === "string") {
+      m.title = body.title.trim().slice(0, 72) || m.title;
+    }
+    if (typeof body.department === "string") {
+      m.department = body.department.trim().slice(0, 60) || m.department;
+    }
+    if (typeof body.notes === "string") {
+      m.notes = body.notes.trim().slice(0, 240);
+    }
+    if (typeof body.role === "string" && body.role.trim()) {
+      const targetTier = workspaceTiers.find((t) => t.id === body.role);
+      if (!targetTier) {
+        return NextResponse.json({ error: "Selected permission tier does not exist." }, { status: 400 });
+      }
+      if (m.id === "mem_owner_01" && targetTier.id !== "owner") {
+        return NextResponse.json({ error: "Primary workspace owner must remain in the Owner tier." }, { status: 400 });
+      }
+      m.role = targetTier.id;
+    }
+    if (typeof body.status === "string" && ALLOWED_MEMBER_STATUSES.has(body.status as WorkspaceMember["status"])) {
+      if (m.id === "mem_owner_01" && body.status === "suspended") {
+        return NextResponse.json({ error: "Cannot suspend the primary workspace owner." }, { status: 400 });
+      }
+      m.status = body.status as WorkspaceMember["status"];
+    }
+    if (body.capabilityOverrides !== undefined) {
+      m.capabilityOverrides = sanitizeOverrides(body.capabilityOverrides);
+    }
+    updateUser(user);
+    return NextResponse.json({ ok: true, member: m, members: user.members });
+  }
+
+  if (action === "update_member_role") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot update member roles.` }, { status: 403 });
+    }
+    const id = String(body.id || "");
+    const roleRaw = String(body.role || "").trim();
+    const targetTier = workspaceTiers.find((t) => t.id === roleRaw);
+    if (!targetTier) return NextResponse.json({ error: "Invalid permission tier." }, { status: 400 });
+    const m = (user.members || []).find((x) => x.id === id);
+    if (!m) return NextResponse.json({ error: "Member not found." }, { status: 404 });
+    if (m.id === "mem_owner_01" && targetTier.id !== "owner") {
+      return NextResponse.json({ error: "Primary workspace owner cannot be moved off Owner." }, { status: 400 });
+    }
+    m.role = targetTier.id;
     updateUser(user);
     return NextResponse.json({ ok: true, members: user.members });
   }
 
   if (action === "remove_member") {
-    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys")) {
-      return NextResponse.json({ error: "Only Owners or Admins can remove members." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot remove members.` }, { status: 403 });
     }
     const id = String(body.id || "");
-    user.members = (user.members || []).filter((m) => m.id !== id || m.role === "owner");
+    user.members = (user.members || []).filter((m) => m.id !== id || m.id === "mem_owner_01");
     updateUser(user);
     return NextResponse.json({ ok: true, members: user.members });
+  }
+
+  // 7B. CUSTOM PERMISSION TIERS (CREATE / EDIT / DELETE)
+  if (action === "create_permission_tier") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json(
+        { error: `Role '${actingTier.label}' cannot create custom permission tiers.` },
+        { status: 403 }
+      );
+    }
+    const label = String(body.label || "").trim().slice(0, 48);
+    if (!label) return NextResponse.json({ error: "Tier name is required." }, { status: 400 });
+    const tagline = String(body.tagline || "Custom workspace permission tier.").trim().slice(0, 220);
+    const colorRaw = String(body.badgeColor || "blue");
+    const badgeColor = ALLOWED_BADGE_COLORS.has(colorRaw) ? colorRaw : "blue";
+    const capRaw = Number(body.defaultMonthlySpendCapUsd ?? 1500);
+    const defaultMonthlySpendCapUsd = Number.isFinite(capRaw) ? Math.max(25, Math.min(250000, Math.round(capRaw))) : 1500;
+
+    let id = slugifyIdentifier(label, "tier");
+    if (workspaceTiers.some((t) => t.id === id)) {
+      id = `${id}_${crypto.randomBytes(2).toString("hex")}`;
+    }
+
+    const permsInput = (body.permissions && typeof body.permissions === "object" ? body.permissions : {}) as Record<
+      string,
+      unknown
+    >;
+    const permissions: RolePermissionSpec["permissions"] = {
+      manageBilling: Boolean(permsInput.manageBilling),
+      manageTeamAndAllKeys: Boolean(permsInput.manageTeamAndAllKeys),
+      createOwnApiKey: Boolean(permsInput.createOwnApiKey),
+      createAndTrainAgents: Boolean(permsInput.createAndTrainAgents),
+      approveCriticalActions: Boolean(permsInput.approveCriticalActions),
+      approveOperationalActions: Boolean(permsInput.approveOperationalActions),
+      chatAndInvokeAgents: Boolean(permsInput.chatAndInvokeAgents),
+      writeSharedMemory: Boolean(permsInput.writeSharedMemory),
+      viewLiveTelemetryAndCosts:
+        permsInput.viewLiveTelemetryAndCosts === undefined ? true : Boolean(permsInput.viewLiveTelemetryAndCosts),
+    };
+
+    const customCapsInput = sanitizeOverrides(body.customCapabilities);
+    const customCapabilities: Record<string, boolean> = {};
+    for (const cap of getWorkspaceCustomCapabilities(user)) {
+      customCapabilities[cap.key] = Boolean(customCapsInput[cap.key]);
+    }
+
+    const newTier: RolePermissionSpec = {
+      id,
+      label,
+      tagline,
+      badgeColor,
+      isBuiltIn: false,
+      defaultMonthlySpendCapUsd,
+      permissions,
+      customCapabilities,
+    };
+    user.permissionTiers = [...workspaceTiers, newTier].slice(0, 24);
+    recordLiveTelemetry(user, {
+      agentId: "neural-mesh",
+      agentName: "Workspace RBAC Engine",
+      source: "dashboard",
+      action: `Created custom permission tier '${label}' (${Object.values(permissions).filter(Boolean).length} core + ${Object.values(customCapabilities).filter(Boolean).length} custom capabilities)`,
+      routedModel: "rbac-policy-engine",
+      promptTokens: 0,
+      completionTokens: 0,
+      costUsd: 0,
+      savedUsd: 0,
+      latencyMs: 3,
+      engramHit: false,
+      status: "completed",
+    });
+    updateUser(user);
+    return NextResponse.json({ ok: true, tier: newTier, permissionTiers: user.permissionTiers });
+  }
+
+  if (action === "update_permission_tier") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json(
+        { error: `Role '${actingTier.label}' cannot edit permission tiers.` },
+        { status: 403 }
+      );
+    }
+    const id = String(body.id || "").trim();
+    const target = workspaceTiers.find((t) => t.id === id);
+    if (!target) return NextResponse.json({ error: "Permission tier not found." }, { status: 404 });
+
+    if (typeof body.label === "string" && body.label.trim() && target.id !== "owner") {
+      target.label = body.label.trim().slice(0, 48);
+    }
+    if (typeof body.tagline === "string" && body.tagline.trim()) {
+      target.tagline = body.tagline.trim().slice(0, 220);
+    }
+    if (typeof body.badgeColor === "string" && ALLOWED_BADGE_COLORS.has(body.badgeColor)) {
+      target.badgeColor = body.badgeColor;
+    }
+    if (body.defaultMonthlySpendCapUsd !== undefined) {
+      const n = Number(body.defaultMonthlySpendCapUsd);
+      if (Number.isFinite(n)) {
+        target.defaultMonthlySpendCapUsd = Math.max(25, Math.min(250000, Math.round(n)));
+      }
+    }
+    if (body.permissions && typeof body.permissions === "object" && !Array.isArray(body.permissions)) {
+      for (const [k, v] of Object.entries(body.permissions as Record<string, unknown>)) {
+        if (BUILT_IN_PERM_KEYS.has(k as BuiltInPermissionKey) && typeof v === "boolean") {
+          // Guard Owner against locking out workspace billing or team/RBAC management
+          if (target.id === "owner" && (k === "manageBilling" || k === "manageTeamAndAllKeys")) {
+            target.permissions[k as BuiltInPermissionKey] = true;
+          } else {
+            target.permissions[k as BuiltInPermissionKey] = v;
+          }
+        }
+      }
+    }
+    if (body.customCapabilities && typeof body.customCapabilities === "object" && !Array.isArray(body.customCapabilities)) {
+      target.customCapabilities = {
+        ...(target.customCapabilities || {}),
+        ...sanitizeOverrides(body.customCapabilities),
+      };
+    }
+
+    updateUser(user);
+    return NextResponse.json({ ok: true, tier: target, permissionTiers: user.permissionTiers });
+  }
+
+  if (action === "delete_permission_tier") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json(
+        { error: `Role '${actingTier.label}' cannot delete permission tiers.` },
+        { status: 403 }
+      );
+    }
+    const id = String(body.id || "").trim();
+    const target = workspaceTiers.find((t) => t.id === id);
+    if (!target) return NextResponse.json({ error: "Permission tier not found." }, { status: 404 });
+    if (target.isBuiltIn || ["owner", "admin", "architect", "operator", "viewer"].includes(target.id)) {
+      return NextResponse.json({ error: "Built-in tiers cannot be deleted (you can edit their capabilities instead)." }, { status: 400 });
+    }
+    const fallbackRaw = String(body.fallbackRole || "operator").trim();
+    const fallbackTier =
+      workspaceTiers.find((t) => t.id === fallbackRaw && t.id !== id) || findWorkspaceTier(user, "operator");
+
+    // Reassign any members & active keys on the deleted tier cleanly to fallbackTier
+    (user.members || []).forEach((m) => {
+      if (m.role === id) m.role = fallbackTier.id;
+    });
+    (user.apiKeys || []).forEach((k) => {
+      if (k.role === id) k.role = fallbackTier.id;
+    });
+
+    user.permissionTiers = workspaceTiers.filter((t) => t.id !== id);
+    updateUser(user);
+    return NextResponse.json({
+      ok: true,
+      reassignedTo: fallbackTier.id,
+      permissionTiers: user.permissionTiers,
+      members: user.members,
+      apiKeys: user.apiKeys,
+    });
+  }
+
+  // 7C. CUSTOM CAPABILITIES (CREATE / UPDATE / DELETE)
+  if (action === "create_custom_capability") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json(
+        { error: `Role '${actingTier.label}' cannot create custom capabilities.` },
+        { status: 403 }
+      );
+    }
+    const label = String(body.label || "").trim().slice(0, 64);
+    if (!label) return NextResponse.json({ error: "Capability label is required." }, { status: 400 });
+    const rawKey = String(body.key || label).trim();
+    let key = slugifyIdentifier(rawKey, "cap").replace(/^cap_cap_/, "cap_");
+    const existingCaps = getWorkspaceCustomCapabilities(user);
+    if (existingCaps.some((c) => c.key === key) || BUILT_IN_PERM_KEYS.has(key as BuiltInPermissionKey)) {
+      key = `${key}_${crypto.randomBytes(2).toString("hex")}`;
+    }
+
+    const catRaw = String(body.category || "custom") as CustomCapabilityCategory;
+    const category: CustomCapabilityCategory = ALLOWED_CAP_CATEGORIES.has(catRaw) ? catRaw : "custom";
+    const riskRaw = String(body.riskLevel || "medium");
+    const riskLevel = (ALLOWED_RISK_LEVELS.has(riskRaw) ? riskRaw : "medium") as CustomCapabilitySpec["riskLevel"];
+    const enforcedOnMcpTools = Array.isArray(body.enforcedOnMcpTools)
+      ? body.enforcedOnMcpTools.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 12)
+      : [];
+
+    const newCap: CustomCapabilitySpec = {
+      id: `cap_${crypto.randomBytes(4).toString("hex")}`,
+      key,
+      label,
+      description: String(body.description || "Custom workspace capability enforced across tiers and MCP.").trim().slice(0, 240),
+      category,
+      riskLevel,
+      enforcedOnMcpTools,
+      createdAt: new Date().toISOString(),
+    };
+
+    const enabledTierIds = new Set<string>(
+      Array.isArray(body.enabledTierIds) ? body.enabledTierIds.map(String) : ["owner", "admin"]
+    );
+    enabledTierIds.add("owner");
+
+    workspaceTiers.forEach((tier) => {
+      tier.customCapabilities = {
+        ...(tier.customCapabilities || {}),
+        [newCap.key]: enabledTierIds.has(tier.id),
+      };
+    });
+
+    user.customCapabilities = [...existingCaps, newCap].slice(0, 40);
+    recordLiveTelemetry(user, {
+      agentId: "neural-mesh",
+      agentName: "Workspace RBAC Engine",
+      source: "dashboard",
+      action: `Created custom capability '${label}' (${newCap.key}) enabled on ${enabledTierIds.size} tier(s)`,
+      routedModel: "rbac-policy-engine",
+      promptTokens: 0,
+      completionTokens: 0,
+      costUsd: 0,
+      savedUsd: 0,
+      latencyMs: 3,
+      engramHit: false,
+      status: "completed",
+    });
+    updateUser(user);
+    return NextResponse.json({
+      ok: true,
+      capability: newCap,
+      customCapabilities: user.customCapabilities,
+      permissionTiers: user.permissionTiers,
+    });
+  }
+
+  if (action === "update_custom_capability") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json(
+        { error: `Role '${actingTier.label}' cannot edit custom capabilities.` },
+        { status: 403 }
+      );
+    }
+    const id = String(body.id || "").trim();
+    const existingCaps = getWorkspaceCustomCapabilities(user);
+    const cap = existingCaps.find((c) => c.id === id);
+    if (!cap) return NextResponse.json({ error: "Custom capability not found." }, { status: 404 });
+
+    if (typeof body.label === "string" && body.label.trim()) {
+      cap.label = body.label.trim().slice(0, 64);
+    }
+    if (typeof body.description === "string") {
+      cap.description = body.description.trim().slice(0, 240);
+    }
+    if (typeof body.category === "string" && ALLOWED_CAP_CATEGORIES.has(body.category as CustomCapabilityCategory)) {
+      cap.category = body.category as CustomCapabilityCategory;
+    }
+    if (typeof body.riskLevel === "string" && ALLOWED_RISK_LEVELS.has(body.riskLevel)) {
+      cap.riskLevel = body.riskLevel as CustomCapabilitySpec["riskLevel"];
+    }
+    if (Array.isArray(body.enforcedOnMcpTools)) {
+      cap.enforcedOnMcpTools = body.enforcedOnMcpTools
+        .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+        .slice(0, 12);
+    }
+    updateUser(user);
+    return NextResponse.json({ ok: true, capability: cap, customCapabilities: user.customCapabilities });
+  }
+
+  if (action === "delete_custom_capability") {
+    if (!hasRolePermission(actingRole, "manageTeamAndAllKeys", user)) {
+      return NextResponse.json(
+        { error: `Role '${actingTier.label}' cannot delete custom capabilities.` },
+        { status: 403 }
+      );
+    }
+    const id = String(body.id || "").trim();
+    const existingCaps = getWorkspaceCustomCapabilities(user);
+    const target = existingCaps.find((c) => c.id === id);
+    if (!target) return NextResponse.json({ error: "Custom capability not found." }, { status: 404 });
+
+    user.customCapabilities = existingCaps.filter((c) => c.id !== id);
+    workspaceTiers.forEach((tier) => {
+      if (tier.customCapabilities && target.key in tier.customCapabilities) {
+        delete tier.customCapabilities[target.key];
+      }
+    });
+    (user.members || []).forEach((m) => {
+      if (m.capabilityOverrides && target.key in m.capabilityOverrides) {
+        delete m.capabilityOverrides[target.key];
+      }
+    });
+    updateUser(user);
+    return NextResponse.json({
+      ok: true,
+      customCapabilities: user.customCapabilities,
+      permissionTiers: user.permissionTiers,
+      members: user.members,
+    });
   }
 
   // 8. HUMAN-IN-THE-LOOP APPROVALS
@@ -438,19 +862,19 @@ export async function POST(req: Request) {
     if (!apr) return NextResponse.json({ error: "Approval request not found." }, { status: 404 });
 
     const needsCritical = apr.riskLevel === "critical" || apr.riskLevel === "high";
-    if (needsCritical && !hasRolePermission(actingRole, "approveCriticalActions")) {
+    if (needsCritical && !hasRolePermission(actingRole, "approveCriticalActions", user)) {
       return NextResponse.json(
-        { error: `Role '${PERMISSION_TIERS[actingRole].label}' cannot approve ${apr.riskLevel}-risk actions (Admin/Owner required).` },
+        { error: `Role '${actingTier.label}' cannot approve ${apr.riskLevel}-risk actions (Approve Critical Actions capability required).` },
         { status: 403 }
       );
     }
-    if (!needsCritical && !hasRolePermission(actingRole, "approveOperationalActions")) {
-      return NextResponse.json({ error: "Viewers cannot resolve approvals." }, { status: 403 });
+    if (!needsCritical && !hasRolePermission(actingRole, "approveOperationalActions", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot resolve operational approvals.` }, { status: 403 });
     }
 
     apr.status = decision;
     apr.resolvedAt = new Date().toISOString();
-    apr.resolvedBy = `${user.name} (${PERMISSION_TIERS[actingRole].label})`;
+    apr.resolvedBy = `${user.name} (${actingTier.label})`;
     apr.note = typeof body.note === "string" ? body.note.slice(0, 240) : undefined;
 
     user.messages = [
@@ -460,7 +884,7 @@ export async function POST(req: Request) {
         agentId: apr.agentId,
         agentName: apr.agentName,
         sender: "user" as const,
-        senderLabel: `${user.name} (${PERMISSION_TIERS[actingRole].label})`,
+        senderLabel: `${user.name} (${actingTier.label})`,
         content: `[APPROVAL ${decision.toUpperCase()}] ${apr.title}${apr.note ? ` — Note: ${apr.note}` : ""}`,
         timestamp: new Date().toISOString(),
         deliveredToMcp: false,
@@ -509,8 +933,8 @@ export async function POST(req: Request) {
 
   // 9. REAL-TIME CHAT WITH AGENTS & NEURAL MESH
   if (action === "send_chat") {
-    if (!hasRolePermission(actingRole, "chatAndInvokeAgents")) {
-      return NextResponse.json({ error: "Viewers cannot send commands to agents." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "chatAndInvokeAgents", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot send commands to agents.` }, { status: 403 });
     }
     const content = String(body.content || "").trim().slice(0, 1200);
     if (!content) return NextResponse.json({ error: "Message content is required." }, { status: 400 });
@@ -614,8 +1038,8 @@ export async function POST(req: Request) {
   }
 
   if (action === "neural_mesh_spawn_agent") {
-    if (!hasRolePermission(actingRole, "createAndTrainAgents")) {
-      return NextResponse.json({ error: "Permission denied." }, { status: 403 });
+    if (!hasRolePermission(actingRole, "createAndTrainAgents", user)) {
+      return NextResponse.json({ error: `Role '${actingTier.label}' cannot spawn agents.` }, { status: 403 });
     }
     const goal = String(body.goal || "").trim();
     const sector = String(body.companySector || "AI & Developer Tools");

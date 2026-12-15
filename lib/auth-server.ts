@@ -3,14 +3,20 @@ import fs from "fs";
 import path from "path";
 import { cookies } from "next/headers";
 import {
+  cloneDefaultPermissionTiers,
+  DEFAULT_CUSTOM_CAPABILITIES,
   PERMISSION_TIERS,
+  resolveTierSpec,
   type AgentChatMessage,
   type ApprovalRequest,
+  type BuiltInPermissionKey,
   type ConsensusProtocol,
+  type CustomCapabilitySpec,
   type CustomTrainingDataset,
   type LiveTelemetryEvent,
   type PermissionRole,
   type QueenType,
+  type RolePermissionSpec,
   type SubAgentSpec,
   type SwarmTopology,
   type WorkspaceApiKey,
@@ -77,6 +83,8 @@ export interface StoredUser {
   sharedMemory: SharedMemoryEntry[];
   apiKeys?: WorkspaceApiKey[];
   members?: WorkspaceMember[];
+  permissionTiers?: RolePermissionSpec[];
+  customCapabilities?: CustomCapabilitySpec[];
   approvals?: ApprovalRequest[];
   messages?: AgentChatMessage[];
   liveEvents?: LiveTelemetryEvent[];
@@ -449,33 +457,73 @@ export function ensureWorkspaceDefaults(u: StoredUser): StoredUser {
       },
     ];
   }
+  if (!Array.isArray(u.permissionTiers) || u.permissionTiers.length === 0) {
+    u.permissionTiers = cloneDefaultPermissionTiers();
+  } else {
+    // Guarantee all 5 built-in tiers exist and owner cannot be locked out of billing/team governance
+    const existingIds = new Set(u.permissionTiers.map((t) => t.id));
+    for (const base of cloneDefaultPermissionTiers()) {
+      if (!existingIds.has(base.id)) {
+        u.permissionTiers.push(base);
+      }
+    }
+    const ownerTier = u.permissionTiers.find((t) => t.id === "owner");
+    if (ownerTier) {
+      ownerTier.isBuiltIn = true;
+      ownerTier.permissions.manageBilling = true;
+      ownerTier.permissions.manageTeamAndAllKeys = true;
+    }
+  }
+  if (!Array.isArray(u.customCapabilities)) {
+    u.customCapabilities = DEFAULT_CUSTOM_CAPABILITIES.map((c) => ({
+      ...c,
+      enforcedOnMcpTools: [...(c.enforcedOnMcpTools || [])],
+    }));
+  }
   if (!Array.isArray(u.members) || u.members.length === 0) {
     u.members = [
       {
         id: "mem_owner_01",
         name: u.name,
         email: u.email,
+        title: "Workspace Owner",
+        department: "Leadership",
         role: "owner",
         status: "active",
+        capabilityOverrides: {},
         addedAt: u.createdAt,
       },
       {
         id: "mem_arch_02",
         name: "Maya Lin",
         email: "maya@workspace.ai",
+        title: "Principal Agent Architect",
+        department: "AI Engineering",
         role: "architect",
         status: "active",
+        capabilityOverrides: {},
         addedAt: u.createdAt,
       },
       {
         id: "mem_ops_03",
         name: "Jordan Patel",
         email: "ops@workspace.ai",
+        title: "Swarm Operations Lead",
+        department: "Operations & FinOps",
         role: "operator",
         status: "active",
+        capabilityOverrides: {},
         addedAt: u.createdAt,
       },
     ];
+  } else {
+    u.members.forEach((m) => {
+      if (!m.capabilityOverrides) m.capabilityOverrides = {};
+      if (!m.title) {
+        m.title = m.role === "owner" ? "Workspace Owner" : resolveTierSpec(m.role, u.permissionTiers).label;
+      }
+      if (!m.department) m.department = "Engineering";
+    });
   }
   if (!Array.isArray(u.approvals)) u.approvals = defaultSeedApprovals();
   if (!Array.isArray(u.messages)) u.messages = defaultSeedMessages();
@@ -496,12 +544,75 @@ export function ensureWorkspaceDefaults(u: StoredUser): StoredUser {
   return u;
 }
 
+export function getWorkspacePermissionTiers(user: StoredUser): RolePermissionSpec[] {
+  ensureWorkspaceDefaults(user);
+  return user.permissionTiers || cloneDefaultPermissionTiers();
+}
+
+export function getWorkspaceCustomCapabilities(user: StoredUser): CustomCapabilitySpec[] {
+  ensureWorkspaceDefaults(user);
+  return user.customCapabilities || [];
+}
+
+export function findWorkspaceTier(user: StoredUser, roleId: string): RolePermissionSpec {
+  return resolveTierSpec(roleId, getWorkspacePermissionTiers(user));
+}
+
 export function hasRolePermission(
   role: PermissionRole,
-  permission: keyof (typeof PERMISSION_TIERS)["owner"]["permissions"]
+  permission: BuiltInPermissionKey,
+  user?: StoredUser,
+  memberId?: string
 ): boolean {
-  const tier = PERMISSION_TIERS[role];
+  if (user) {
+    ensureWorkspaceDefaults(user);
+    if (memberId) {
+      const mem = (user.members || []).find((m) => m.id === memberId);
+      if (mem && mem.capabilityOverrides && typeof mem.capabilityOverrides[permission] === "boolean") {
+        return mem.capabilityOverrides[permission];
+      }
+    }
+    const tier = findWorkspaceTier(user, role);
+    return Boolean(tier && tier.permissions[permission]);
+  }
+  const tier = resolveTierSpec(role);
   return Boolean(tier && tier.permissions[permission]);
+}
+
+export function hasCustomCapability(
+  user: StoredUser,
+  role: PermissionRole,
+  capKey: string,
+  memberId?: string
+): boolean {
+  ensureWorkspaceDefaults(user);
+  if (memberId) {
+    const mem = (user.members || []).find((m) => m.id === memberId);
+    if (mem && mem.capabilityOverrides && typeof mem.capabilityOverrides[capKey] === "boolean") {
+      return mem.capabilityOverrides[capKey];
+    }
+  }
+  const tier = findWorkspaceTier(user, role);
+  if (tier.customCapabilities && typeof tier.customCapabilities[capKey] === "boolean") {
+    return tier.customCapabilities[capKey];
+  }
+  return tier.id === "owner";
+}
+
+export function checkMcpToolCustomGates(
+  user: StoredUser,
+  role: PermissionRole,
+  toolName: string
+): { allowed: boolean; missingCapability?: CustomCapabilitySpec } {
+  const caps = getWorkspaceCustomCapabilities(user);
+  for (const cap of caps) {
+    if (Array.isArray(cap.enforcedOnMcpTools) && cap.enforcedOnMcpTools.includes(toolName)) {
+      if (!hasCustomCapability(user, role, cap.key)) {
+        return { allowed: false, missingCapability: cap };
+      }
+    }
+  }
+  return { allowed: true };
 }
 
 function loadUsers(): Record<string, StoredUser> {

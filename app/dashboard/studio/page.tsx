@@ -30,7 +30,6 @@ import { useAuth } from "@/components/AuthProvider";
 import { useDashboard, type DashboardAgent } from "@/components/dashboard/DashboardContext";
 import {
   CONSENSUS_PROTOCOLS,
-  PERMISSION_TIERS,
   QUEEN_TYPES,
   SWARM_TOPOLOGIES,
   type ConsensusProtocol,
@@ -173,13 +172,13 @@ export default function StudioDesignPage() {
     resetStudioDraft,
     postAction,
     showToast,
-    actingRole,
+    activeRoleSpec,
   } = useDashboard();
 
   const [creating, setCreating] = useState(false);
 
   const hasHiveMind = Boolean(user?.entitlements?.hiveMind);
-  const canCreateAgents = PERMISSION_TIERS[actingRole].permissions.createAndTrainAgents;
+  const canCreateAgents = activeRoleSpec.permissions.createAndTrainAgents;
   const showQueenGovernance =
     studioDraft.architecture === "hive-mind" || studioDraft.topology.includes("hierarchical");
 
@@ -335,7 +334,7 @@ export default function StudioDesignPage() {
   const handleCreateAndContinue = async () => {
     if (!canCreateAgents) {
       showToast(
-        `Role '${PERMISSION_TIERS[actingRole].label}' cannot create agents. Switch to Owner, Admin, or Agent Architect.`,
+        `Tier '${activeRoleSpec.label}' cannot create agents. Switch to a tier with Create & Train Agents permission.`,
         "err"
       );
       return;
@@ -1232,7 +1231,8 @@ export default function StudioDesignPage() {
             {!canCreateAgents ? (
               <p className="text-[12.5px] flex items-center gap-1.5" style={{ color: "var(--dash-amber)" }}>
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                Active RBAC role ({PERMISSION_TIERS[actingRole].label}) is read-only for agent creation. Switch to Owner, Admin, or Agent Architect to deploy.
+                Active RBAC tier ({activeRoleSpec.label}
+                {activeRoleSpec.isBuiltIn === false ? " · Custom" : ""}) cannot create agents. Switch to a tier with Create &amp; Train Agents permission to deploy.
               </p>
             ) : (
               <p className="text-[12.5px] dash-text-muted">

@@ -1,10 +1,14 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
+  checkMcpToolCustomGates,
   computeEntitlements,
   ensureWorkspaceDefaults,
   findUserAndKeyByApiKey,
+  findWorkspaceTier,
   getSessionUser,
+  getWorkspaceCustomCapabilities,
+  getWorkspacePermissionTiers,
   hasRolePermission,
   recordLiveTelemetry,
   runNeuralMeshEngine,
@@ -51,6 +55,12 @@ const MCP_RESOURCES = [
     uri: "nexos://neural-mesh-programs",
     name: "Nexos Neural Mesh 1,541 Rust & Python Programs",
     description: "Complete catalog of Neural Mesh & Hebbwise programs wired to live public APIs.",
+    mimeType: "application/json",
+  },
+  {
+    uri: "nexos://permissions",
+    name: "Nexos Custom Permission Tiers, Capabilities & Team Roster",
+    description: "Live workspace RBAC permission tiers, custom capabilities, MCP tool gates, and team members.",
     mimeType: "application/json",
   },
 ];
@@ -258,6 +268,12 @@ const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "nexos_list_permissions",
+    description:
+      "Inspect your workspace's custom permission tiers, custom capabilities, MCP tool gates, and custom team members.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
 ];
 
 const MCP_PROMPTS = [
@@ -317,6 +333,18 @@ function executeTool(
 ): { data: Record<string, unknown>; isError?: boolean } {
   ensureWorkspaceDefaults(user);
   const ent = computeEntitlements(user.plan, user.role);
+  const tierSpec = findWorkspaceTier(user, role);
+
+  // Enforce any custom workspace capabilities explicitly bound to this MCP tool
+  const customGate = checkMcpToolCustomGates(user, role, toolName);
+  if (!customGate.allowed && customGate.missingCapability) {
+    return {
+      isError: true,
+      data: {
+        error: `Permission tier '${tierSpec.label}' lacks custom capability '${customGate.missingCapability.label}' (${customGate.missingCapability.key}) required for '${toolName}'.`,
+      },
+    };
+  }
 
   switch (toolName) {
     case "nexos_list_agents": {
@@ -397,8 +425,8 @@ function executeTool(
     }
 
     case "nexos_invoke_agent": {
-      if (!hasRolePermission(role, "chatAndInvokeAgents")) {
-        return { isError: true, data: { error: `API key role '${role}' cannot invoke agents.` } };
+      if (!hasRolePermission(role, "chatAndInvokeAgents", user)) {
+        return { isError: true, data: { error: `API key tier '${tierSpec.label}' cannot invoke agents.` } };
       }
       const queryId = String(args.agent_id || "").trim().toLowerCase();
       const prompt = String(args.prompt || "").trim();
@@ -492,8 +520,8 @@ function executeTool(
     }
 
     case "nexos_create_agent_realtime": {
-      if (!hasRolePermission(role, "createAndTrainAgents")) {
-        return { isError: true, data: { error: `API key role '${role}' cannot create agents.` } };
+      if (!hasRolePermission(role, "createAndTrainAgents", user)) {
+        return { isError: true, data: { error: `API key tier '${tierSpec.label}' cannot create agents.` } };
       }
       const name = String(args.name || "Neural Spawned Agent").trim().slice(0, 80);
       const goal = String(args.goal || "Autonomous specialist execution").trim().slice(0, 260);
@@ -552,8 +580,8 @@ function executeTool(
     }
 
     case "nexos_train_harness": {
-      if (!hasRolePermission(role, "createAndTrainAgents")) {
-        return { isError: true, data: { error: `API key role '${role}' cannot train harnesses.` } };
+      if (!hasRolePermission(role, "createAndTrainAgents", user)) {
+        return { isError: true, data: { error: `API key tier '${tierSpec.label}' cannot train harnesses.` } };
       }
       const ag = user.agents.find((a) => a.id === String(args.agent_id || ""));
       if (!ag) return { isError: true, data: { error: "Agent not found." } };
@@ -608,8 +636,8 @@ function executeTool(
     }
 
     case "nexos_shared_memory_write": {
-      if (!hasRolePermission(role, "writeSharedMemory")) {
-        return { isError: true, data: { error: `API key role '${role}' cannot write shared memory.` } };
+      if (!hasRolePermission(role, "writeSharedMemory", user)) {
+        return { isError: true, data: { error: `API key tier '${tierSpec.label}' cannot write shared memory.` } };
       }
       const key = String(args.key || "").trim();
       const value = String(args.value || "").trim();
@@ -767,6 +795,18 @@ function executeTool(
       };
     }
 
+    case "nexos_list_permissions": {
+      return {
+        data: {
+          workspace: user.orgName,
+          caller_tier: tierSpec,
+          permission_tiers: getWorkspacePermissionTiers(user),
+          custom_capabilities: getWorkspaceCustomCapabilities(user),
+          members: user.members || [],
+        },
+      };
+    }
+
     default:
       return { isError: true, data: { error: `Unknown tool: ${toolName}` } };
   }
@@ -904,6 +944,13 @@ export async function POST(req: Request) {
           ? { workspace: auth.user.orgName, approvals: auth.user.approvals || [] }
           : uri === "nexos://neural-mesh-programs"
           ? { total: NEURAL_MESH_MANIFEST.totalPrograms, categories: NEURAL_MESH_MANIFEST.categories, sample: NEURAL_MESH_MANIFEST.programs.slice(0, 40) }
+          : uri === "nexos://permissions"
+          ? {
+              workspace: auth.user.orgName,
+              permissionTiers: getWorkspacePermissionTiers(auth.user),
+              customCapabilities: getWorkspaceCustomCapabilities(auth.user),
+              members: auth.user.members || [],
+            }
           : null;
 
       if (!payload) {

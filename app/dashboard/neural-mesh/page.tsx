@@ -46,7 +46,6 @@ import {
   NEURAL_MESH_MANIFEST,
   type NeuralMeshProgram,
 } from "@/lib/neural-mesh-catalog";
-import { PERMISSION_TIERS } from "@/lib/platform-types";
 import {
   AGENT_ROLES,
   COMPANY_SECTORS,
@@ -238,8 +237,8 @@ function langBadgeTokens(lang: string): { bg: string; fg: string } {
 }
 
 export default function NeuralMeshPage() {
-  const { data, postAction, showToast, actingRole } = useDashboard();
-  const roleSpec = PERMISSION_TIERS[actingRole];
+  const { data, postAction, showToast, activeRoleSpec } = useDashboard();
+  const roleSpec = activeRoleSpec;
 
   // Top Workspace Tab State
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("solve");
@@ -1473,8 +1472,9 @@ export default function NeuralMeshPage() {
                   <span className="inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      Role &lsquo;{roleSpec.label}&rsquo; cannot spawn agents (Agent Architect or
-                      higher required).
+                      Tier &lsquo;{roleSpec.label}&rsquo;
+                      {roleSpec.isBuiltIn === false ? " (Custom)" : ""} cannot spawn agents
+                      (Create &amp; Train Agents permission required).
                     </span>
                   </span>
                   <Link href="/dashboard/keys" className="underline font-semibold">

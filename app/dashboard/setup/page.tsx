@@ -70,7 +70,7 @@ const EDITOR_TABS: {
     badge: "Recommended",
     filePath: "~/.gemini/config/mcp_config.json",
     instructions:
-      "Open your Antigravity MCP config file, paste the JSON below, and restart or reload MCP servers. All 16 Nexos tools appear immediately.",
+      "Open your Antigravity MCP config file, paste the JSON below, and restart or reload MCP servers. All 17 Nexos tools appear immediately.",
   },
   {
     id: "cursor",

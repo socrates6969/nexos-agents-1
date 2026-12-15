@@ -33,7 +33,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useDashboard, type DashboardAgent } from "@/components/dashboard/DashboardContext";
-import { PERMISSION_TIERS } from "@/lib/platform-types";
 import {
   recommendTrainingPacks,
   TRAINING_DATA_PACKS,
@@ -199,7 +198,7 @@ export default function StudioTrainPage() {
     setStudioDraft,
     postAction,
     showToast,
-    actingRole,
+    activeRoleSpec,
   } = useDashboard();
 
   const [urlAgentId, setUrlAgentId] = useState<string | null>(null);
@@ -242,7 +241,7 @@ export default function StudioTrainPage() {
   const [activeFilePath, setActiveFilePath] = useState<string>("");
   const [copiedFile, setCopiedFile] = useState(false);
 
-  const canTrainAgents = PERMISSION_TIERS[actingRole].permissions.createAndTrainAgents;
+  const canTrainAgents = activeRoleSpec.permissions.createAndTrainAgents;
   const hasHiveMind = Boolean(user?.entitlements?.hiveMind);
 
   // Read ?agentId= safely in useEffect (avoiding useSearchParams Suspense issues)
@@ -405,7 +404,7 @@ export default function StudioTrainPage() {
   const handleDeployDraftFirst = async () => {
     if (!canTrainAgents) {
       showToast(
-        `Role '${PERMISSION_TIERS[actingRole].label}' cannot create agents. Switch to Owner, Admin, or Agent Architect.`,
+        `Tier '${activeRoleSpec.label}' cannot create agents. Switch to a tier with Create & Train Agents permission.`,
         "err"
       );
       return;
@@ -521,7 +520,7 @@ export default function StudioTrainPage() {
     }
     if (!canTrainAgents) {
       showToast(
-        `Role '${PERMISSION_TIERS[actingRole].label}' cannot train harnesses. Switch to Owner, Admin, or Agent Architect.`,
+        `Tier '${activeRoleSpec.label}' cannot train harnesses. Switch to a tier with Create & Train Agents permission.`,
         "err"
       );
       return;
@@ -1383,7 +1382,8 @@ export default function StudioTrainPage() {
             {!canTrainAgents && (
               <p className="text-[12.5px] flex items-center gap-1.5" style={{ color: "var(--dash-amber)" }}>
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                Active RBAC role ({PERMISSION_TIERS[actingRole].label}) cannot train harnesses. Switch to Owner, Admin, or Agent Architect.
+                Active RBAC tier ({activeRoleSpec.label}
+                {activeRoleSpec.isBuiltIn === false ? " · Custom" : ""}) cannot train harnesses. Switch to a tier with Create &amp; Train Agents permission.
               </p>
             )}
           </div>

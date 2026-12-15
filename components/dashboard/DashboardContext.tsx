@@ -2,18 +2,23 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import type {
-  AgentChatMessage,
-  ApprovalRequest,
-  ConsensusProtocol,
-  CustomTrainingDataset,
-  LiveTelemetryEvent,
-  PermissionRole,
-  QueenType,
-  SubAgentSpec,
-  SwarmTopology,
-  WorkspaceApiKey,
-  WorkspaceMember,
+import {
+  cloneDefaultPermissionTiers,
+  DEFAULT_CUSTOM_CAPABILITIES,
+  resolveTierSpec,
+  type AgentChatMessage,
+  type ApprovalRequest,
+  type ConsensusProtocol,
+  type CustomCapabilitySpec,
+  type CustomTrainingDataset,
+  type LiveTelemetryEvent,
+  type PermissionRole,
+  type QueenType,
+  type RolePermissionSpec,
+  type SubAgentSpec,
+  type SwarmTopology,
+  type WorkspaceApiKey,
+  type WorkspaceMember,
 } from "@/lib/platform-types";
 
 export interface DashboardAgent {
@@ -94,6 +99,8 @@ export interface DashboardStateData {
   sharedMemory: DashboardSharedMemory[];
   apiKeys: WorkspaceApiKey[];
   members: WorkspaceMember[];
+  permissionTiers: RolePermissionSpec[];
+  customCapabilities: CustomCapabilitySpec[];
   approvals: ApprovalRequest[];
   messages: AgentChatMessage[];
   liveEvents: LiveTelemetryEvent[];
@@ -134,6 +141,8 @@ const EMPTY_STATE: DashboardStateData = {
   sharedMemory: [],
   apiKeys: [],
   members: [],
+  permissionTiers: cloneDefaultPermissionTiers(),
+  customCapabilities: DEFAULT_CUSTOM_CAPABILITIES,
   approvals: [],
   messages: [],
   liveEvents: [],
@@ -167,6 +176,8 @@ interface DashboardContextValue {
   setTheme: (t: DashboardTheme) => void;
   actingRole: PermissionRole;
   setActingRole: (r: PermissionRole) => void;
+  activeRoleSpec: RolePermissionSpec;
+  resolveRoleSpec: (roleId: string) => RolePermissionSpec;
   tourOpen: boolean;
   tourStep: number;
   startTour: (step?: number) => void;
@@ -182,6 +193,7 @@ const DashboardContext = createContext<DashboardContextValue | null>(null);
 
 const THEME_STORAGE_KEY = "nexos-dashboard-theme";
 const DRAFT_STORAGE_KEY = "nexos-studio-draft-v1";
+const ROLE_STORAGE_KEY = "nexos-dashboard-acting-role";
 
 export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
@@ -198,12 +210,16 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const [tourStep, setTourStep] = useState(0);
   const [studioDraft, setStudioDraft] = useState<StudioDraft>(DEFAULT_DRAFT);
 
-  // Hydrate persisted theme & studio draft once on mount
+  // Hydrate persisted theme, preview role & studio draft once on mount
   useEffect(() => {
     try {
       const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
       if (savedTheme === "light" || savedTheme === "dark") {
         setThemeState(savedTheme);
+      }
+      const savedRole = window.sessionStorage.getItem(ROLE_STORAGE_KEY);
+      if (savedRole && savedRole.trim()) {
+        setActingRole(savedRole.trim());
       }
       const savedDraft = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
       if (savedDraft) {
@@ -216,6 +232,14 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage access errors
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(ROLE_STORAGE_KEY, actingRole);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [actingRole]);
 
   useEffect(() => {
     try {
@@ -276,6 +300,13 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           sharedMemory: json.sharedMemory || [],
           apiKeys: json.apiKeys || [],
           members: json.members || [],
+          permissionTiers:
+            Array.isArray(json.permissionTiers) && json.permissionTiers.length > 0
+              ? json.permissionTiers
+              : cloneDefaultPermissionTiers(),
+          customCapabilities: Array.isArray(json.customCapabilities)
+            ? json.customCapabilities
+            : DEFAULT_CUSTOM_CAPABILITIES,
           approvals: json.approvals || [],
           messages: json.messages || [],
           liveEvents: json.liveEvents || [],
@@ -331,6 +362,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           sharedMemory: json.sharedMemory ?? prev.sharedMemory,
           apiKeys: json.apiKeys ?? prev.apiKeys,
           members: json.members ?? prev.members,
+          permissionTiers: json.permissionTiers ?? prev.permissionTiers,
+          customCapabilities: json.customCapabilities ?? prev.customCapabilities,
           approvals: json.approvals ?? prev.approvals,
           messages: json.messages ?? prev.messages,
           liveEvents: json.liveEvents ?? prev.liveEvents,
@@ -370,6 +403,23 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     [data.approvals]
   );
 
+  const resolveRoleSpec = useCallback(
+    (roleId: string): RolePermissionSpec => resolveTierSpec(roleId, data.permissionTiers),
+    [data.permissionTiers]
+  );
+
+  const activeRoleSpec = useMemo(
+    () => resolveRoleSpec(actingRole),
+    [actingRole, resolveRoleSpec]
+  );
+
+  // If the user deleted the custom tier they were previewing, gracefully reset actingRole to owner
+  useEffect(() => {
+    if (data.permissionTiers.length > 0 && !data.permissionTiers.some((t) => t.id === actingRole)) {
+      setActingRole("owner");
+    }
+  }, [data.permissionTiers, actingRole]);
+
   const value: DashboardContextValue = {
     data,
     loading,
@@ -386,6 +436,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     setTheme,
     actingRole,
     setActingRole,
+    activeRoleSpec,
+    resolveRoleSpec,
     tourOpen,
     tourStep,
     startTour,

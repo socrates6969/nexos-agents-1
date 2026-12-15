@@ -23,7 +23,6 @@ import {
 import { type PlanTier, useAuth } from "@/components/AuthProvider";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { PAID_TIER_LIST, PRICING_TIERS, type PaidPlanTier } from "@/lib/pricing-catalog";
-import { PERMISSION_TIERS } from "@/lib/platform-types";
 
 const PLAN_RANK: Record<PlanTier, number> = {
   free_locked: 0,
@@ -72,7 +71,7 @@ function normalizeModelValue(raw: string, fallback: string): string {
 
 export default function DashboardBillingPage() {
   const { user, upgradePlan } = useAuth();
-  const { data, postAction, showToast, actingRole } = useDashboard();
+  const { data, postAction, showToast, activeRoleSpec } = useDashboard();
 
   // Gateway guardrails controlled state
   const [monthlyBudgetCapUsd, setMonthlyBudgetCapUsd] = useState<number>(
@@ -137,7 +136,7 @@ export default function DashboardBillingPage() {
   const currentPlanMeta =
     user && user.plan !== "free_locked" ? PRICING_TIERS[user.plan] : null;
 
-  const canManageBilling = PERMISSION_TIERS[actingRole].permissions.manageBilling;
+  const canManageBilling = activeRoleSpec.permissions.manageBilling;
 
   const handleSaveGuardrails = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -270,7 +269,8 @@ export default function DashboardBillingPage() {
                   color: "var(--dash-amber)",
                 }}
               >
-                <Lock className="w-3.5 h-3.5" /> Previewing {PERMISSION_TIERS[actingRole].label} (Billing is Owner-scoped)
+                <Lock className="w-3.5 h-3.5" /> Previewing {activeRoleSpec.label}
+                {activeRoleSpec.isBuiltIn === false ? " · Custom" : ""} (Requires Manage Billing permission)
               </span>
             )}
             <a href="#plan-switcher" className="dash-btn-primary">

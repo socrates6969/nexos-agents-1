@@ -1,29 +1,174 @@
-export type PermissionRole = "owner" | "admin" | "architect" | "operator" | "viewer";
+export type BuiltInPermissionRole = "owner" | "admin" | "architect" | "operator" | "viewer";
+export type PermissionRole = BuiltInPermissionRole | (string & {});
+
+export type BuiltInPermissionKey =
+  | "manageBilling"
+  | "manageTeamAndAllKeys"
+  | "createOwnApiKey"
+  | "createAndTrainAgents"
+  | "approveCriticalActions"
+  | "approveOperationalActions"
+  | "chatAndInvokeAgents"
+  | "writeSharedMemory"
+  | "viewLiveTelemetryAndCosts";
+
+export type TierBadgeColor = "emerald" | "cyan" | "blue" | "violet" | "amber" | "rose" | "slate";
+
+export const TIER_BADGE_COLORS: { id: TierBadgeColor; label: string }[] = [
+  { id: "emerald", label: "Emerald" },
+  { id: "cyan", label: "Cyan" },
+  { id: "blue", label: "Cobalt Blue" },
+  { id: "violet", label: "Violet" },
+  { id: "amber", label: "Amber" },
+  { id: "rose", label: "Rose" },
+  { id: "slate", label: "Slate" },
+];
+
+export type CustomCapabilityCategory =
+  | "governance"
+  | "agents"
+  | "neural_mesh"
+  | "mcp_tools"
+  | "data_security"
+  | "custom";
+
+export interface CustomCapabilitySpec {
+  id: string;
+  key: string;
+  label: string;
+  description: string;
+  category: CustomCapabilityCategory;
+  riskLevel: "low" | "medium" | "high" | "critical";
+  enforcedOnMcpTools?: string[];
+  createdAt: string;
+}
+
+export interface BuiltInCapabilityMeta {
+  key: BuiltInPermissionKey;
+  label: string;
+  description: string;
+  category: CustomCapabilityCategory;
+  riskLevel: "low" | "medium" | "high" | "critical";
+}
+
+export const BUILT_IN_CAPABILITIES: BuiltInCapabilityMeta[] = [
+  {
+    key: "manageBilling",
+    label: "Manage Billing & Legal ZDR",
+    description: "Switch plans, seats, invoices, spend caps, and legal/ZDR retention policies.",
+    category: "governance",
+    riskLevel: "critical",
+  },
+  {
+    key: "manageTeamAndAllKeys",
+    label: "Manage Team, Tiers & All Keys",
+    description: "Create custom permission tiers/capabilities, manage members, mint Admin/Owner keys, and revoke any key.",
+    category: "governance",
+    riskLevel: "critical",
+  },
+  {
+    key: "createOwnApiKey",
+    label: "Create Own API Key",
+    description: "Mint personal scoped keys for Antigravity, Cursor, VS Code, or CI within tier limits.",
+    category: "mcp_tools",
+    riskLevel: "medium",
+  },
+  {
+    key: "createAndTrainAgents",
+    label: "Create & Train Agents",
+    description: "Design swarms & hive-minds, train harnesses on repos/packs/APIs, and spawn live agents.",
+    category: "agents",
+    riskLevel: "medium",
+  },
+  {
+    key: "approveCriticalActions",
+    label: "Approve Critical Actions",
+    description: "Resolve high & critical human-in-the-loop gates (prod deploys, refunds, schema migrations).",
+    category: "governance",
+    riskLevel: "critical",
+  },
+  {
+    key: "approveOperationalActions",
+    label: "Approve Operational Actions",
+    description: "Approve low & medium day-to-day staging or routine workflow requests.",
+    category: "governance",
+    riskLevel: "medium",
+  },
+  {
+    key: "chatAndInvokeAgents",
+    label: "Chat & Invoke Agents",
+    description: "Send live prompts, dispatch swarm tasks, and invoke Cloud MCP / Neural Mesh tools.",
+    category: "agents",
+    riskLevel: "low",
+  },
+  {
+    key: "writeSharedMemory",
+    label: "Write Shared Memory",
+    description: "Store verified solution engrams and hazard mitigations into workspace Neural Mesh CRDT memory.",
+    category: "neural_mesh",
+    riskLevel: "medium",
+  },
+  {
+    key: "viewLiveTelemetryAndCosts",
+    label: "View Live Telemetry & Costs",
+    description: "Inspect live agent traces, spend attribution, approval audit trails, and engrams.",
+    category: "data_security",
+    riskLevel: "low",
+  },
+];
+
+export const DEFAULT_CUSTOM_CAPABILITIES: CustomCapabilitySpec[] = [
+  {
+    id: "cap_export_agent_code",
+    key: "export_agent_code",
+    label: "Export Agent Codebases (ZIP)",
+    description: "Download generated TypeScript & Python agent repositories (with or without Neural Mesh harness).",
+    category: "agents",
+    riskLevel: "medium",
+    enforcedOnMcpTools: [],
+    createdAt: "2026-12-01T00:00:00Z",
+  },
+  {
+    id: "cap_run_public_apis",
+    key: "run_live_public_apis",
+    label: "Run Live Public API Connectors",
+    description: "Query live external STEM, GitHub, OSV security, finance, and Hugging Face connectors from Neural Mesh.",
+    category: "neural_mesh",
+    riskLevel: "low",
+    enforcedOnMcpTools: ["nexos_run_neural_mesh_program"],
+    createdAt: "2026-12-01T00:00:00Z",
+  },
+  {
+    id: "cap_manage_zdr_engrams",
+    key: "manage_zdr_engrams",
+    label: "Manage ZDR & Purge Engrams",
+    description: "Configure Zero Data Retention policies and purge workspace Neural Mesh solution engrams.",
+    category: "data_security",
+    riskLevel: "high",
+    enforcedOnMcpTools: [],
+    createdAt: "2026-12-01T00:00:00Z",
+  },
+];
 
 export interface RolePermissionSpec {
   id: PermissionRole;
   label: string;
   tagline: string;
-  badgeColor: string;
-  permissions: {
-    manageBilling: boolean;
-    manageTeamAndAllKeys: boolean;
-    createOwnApiKey: boolean;
-    createAndTrainAgents: boolean;
-    approveCriticalActions: boolean;
-    approveOperationalActions: boolean;
-    chatAndInvokeAgents: boolean;
-    writeSharedMemory: boolean;
-    viewLiveTelemetryAndCosts: boolean;
-  };
+  badgeColor: TierBadgeColor | string;
+  isBuiltIn?: boolean;
+  defaultMonthlySpendCapUsd?: number;
+  permissions: Record<BuiltInPermissionKey, boolean>;
+  customCapabilities?: Record<string, boolean>;
 }
 
-export const PERMISSION_TIERS: Record<PermissionRole, RolePermissionSpec> = {
+export const PERMISSION_TIERS: Record<BuiltInPermissionRole, RolePermissionSpec> = {
   owner: {
     id: "owner",
     label: "Owner",
-    tagline: "Full workspace authority: billing, legal/ZDR retention, all API keys, team roles, and critical approvals.",
+    tagline: "Full workspace authority: billing, legal/ZDR retention, custom tiers, all API keys, team roles, and critical approvals.",
     badgeColor: "emerald",
+    isBuiltIn: true,
+    defaultMonthlySpendCapUsd: 25000,
     permissions: {
       manageBilling: true,
       manageTeamAndAllKeys: true,
@@ -35,12 +180,19 @@ export const PERMISSION_TIERS: Record<PermissionRole, RolePermissionSpec> = {
       writeSharedMemory: true,
       viewLiveTelemetryAndCosts: true,
     },
+    customCapabilities: {
+      export_agent_code: true,
+      run_live_public_apis: true,
+      manage_zdr_engrams: true,
+    },
   },
   admin: {
     id: "admin",
     label: "Admin",
-    tagline: "Manage members, org API keys, LLM Gateway spend caps, deploys, and high-risk approvals.",
+    tagline: "Manage members, custom permission tiers, org API keys, LLM Gateway spend caps, deploys, and high-risk approvals.",
     badgeColor: "cyan",
+    isBuiltIn: true,
+    defaultMonthlySpendCapUsd: 10000,
     permissions: {
       manageBilling: false,
       manageTeamAndAllKeys: true,
@@ -52,12 +204,19 @@ export const PERMISSION_TIERS: Record<PermissionRole, RolePermissionSpec> = {
       writeSharedMemory: true,
       viewLiveTelemetryAndCosts: true,
     },
+    customCapabilities: {
+      export_agent_code: true,
+      run_live_public_apis: true,
+      manage_zdr_engrams: true,
+    },
   },
   architect: {
     id: "architect",
     label: "Agent Architect",
     tagline: "Design swarms & hive-minds, train harnesses, download agent code, create personal keys, and approve code/staging actions.",
     badgeColor: "blue",
+    isBuiltIn: true,
+    defaultMonthlySpendCapUsd: 2500,
     permissions: {
       manageBilling: false,
       manageTeamAndAllKeys: false,
@@ -69,12 +228,19 @@ export const PERMISSION_TIERS: Record<PermissionRole, RolePermissionSpec> = {
       writeSharedMemory: true,
       viewLiveTelemetryAndCosts: true,
     },
+    customCapabilities: {
+      export_agent_code: true,
+      run_live_public_apis: true,
+      manage_zdr_engrams: false,
+    },
   },
   operator: {
     id: "operator",
     label: "Operator",
     tagline: "Follow live agents, chat in real time, monitor costs, and approve day-to-day operational tasks within budget.",
     badgeColor: "violet",
+    isBuiltIn: true,
+    defaultMonthlySpendCapUsd: 1000,
     permissions: {
       manageBilling: false,
       manageTeamAndAllKeys: false,
@@ -86,12 +252,19 @@ export const PERMISSION_TIERS: Record<PermissionRole, RolePermissionSpec> = {
       writeSharedMemory: false,
       viewLiveTelemetryAndCosts: true,
     },
+    customCapabilities: {
+      export_agent_code: false,
+      run_live_public_apis: true,
+      manage_zdr_engrams: false,
+    },
   },
   viewer: {
     id: "viewer",
     label: "Viewer / Auditor",
     tagline: "Read-only compliance access to live traces, cost attribution, approval audit trails, and Neural Mesh engrams.",
     badgeColor: "slate",
+    isBuiltIn: true,
+    defaultMonthlySpendCapUsd: 100,
     permissions: {
       manageBilling: false,
       manageTeamAndAllKeys: false,
@@ -103,6 +276,11 @@ export const PERMISSION_TIERS: Record<PermissionRole, RolePermissionSpec> = {
       writeSharedMemory: false,
       viewLiveTelemetryAndCosts: true,
     },
+    customCapabilities: {
+      export_agent_code: false,
+      run_live_public_apis: false,
+      manage_zdr_engrams: false,
+    },
   },
 };
 
@@ -112,6 +290,39 @@ export const PERMISSION_ROLE_LIST: RolePermissionSpec[] = [
   PERMISSION_TIERS.architect,
   PERMISSION_TIERS.operator,
   PERMISSION_TIERS.viewer,
+];
+
+export function cloneDefaultPermissionTiers(): RolePermissionSpec[] {
+  return PERMISSION_ROLE_LIST.map((tier) => ({
+    ...tier,
+    permissions: { ...tier.permissions },
+    customCapabilities: { ...(tier.customCapabilities || {}) },
+  }));
+}
+
+export function resolveTierSpec(
+  roleId: string,
+  tiers?: RolePermissionSpec[]
+): RolePermissionSpec {
+  const list = tiers && tiers.length > 0 ? tiers : PERMISSION_ROLE_LIST;
+  const matched = list.find((t) => t.id === roleId);
+  if (matched) return matched;
+  if (roleId in PERMISSION_TIERS) {
+    return PERMISSION_TIERS[roleId as BuiltInPermissionRole];
+  }
+  return PERMISSION_TIERS.viewer;
+}
+
+export const MCP_ENFORCEABLE_TOOLS: { id: string; label: string }[] = [
+  { id: "nexos_invoke_agent", label: "nexos_invoke_agent (Invoke Agents)" },
+  { id: "nexos_create_agent_realtime", label: "nexos_create_agent_realtime (Create Agents)" },
+  { id: "nexos_train_agent_harness", label: "nexos_train_agent_harness (Train Harness)" },
+  { id: "nexos_swarm_dispatch", label: "nexos_swarm_dispatch (Dispatch Swarm)" },
+  { id: "nexos_hive_vote", label: "nexos_hive_vote (Hive-Mind Vote)" },
+  { id: "nexos_shared_memory_write", label: "nexos_shared_memory_write (Write Engrams)" },
+  { id: "nexos_neural_mesh_solve", label: "nexos_neural_mesh_solve (Neural Mesh Solve)" },
+  { id: "nexos_run_neural_mesh_program", label: "nexos_run_neural_mesh_program (Run 1,541 Programs & APIs)" },
+  { id: "nexos_request_approval", label: "nexos_request_approval (Queue Approvals)" },
 ];
 
 // Ruvnet (claude-flow / ruflo / ruv-swarm) parity topologies, Queen types, and Consensus strategies
@@ -250,8 +461,12 @@ export interface WorkspaceMember {
   id: string;
   name: string;
   email: string;
+  title?: string;
+  department?: string;
   role: PermissionRole;
-  status: "active" | "invited";
+  status: "active" | "invited" | "suspended";
+  capabilityOverrides?: Record<string, boolean>;
+  notes?: string;
   addedAt: string;
 }
 

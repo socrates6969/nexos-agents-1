@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { PaywallGate, useAuth } from "@/components/AuthProvider";
-import { PERMISSION_ROLE_LIST, type PermissionRole } from "@/lib/platform-types";
+import { type PermissionRole } from "@/lib/platform-types";
 import { useDashboard } from "./DashboardContext";
 import { GuidedTourOverlay } from "./GuidedTourOverlay";
 
@@ -42,6 +42,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user, logout } = useAuth();
   const {
+    data,
     theme,
     isLight,
     toggleTheme,
@@ -87,7 +88,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <span className="font-display text-[17px] font-semibold tracking-tight">Nexos</span>
             </Link>
             <span
-              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[10.5px] font-semibold uppercase tracking-wider"
+              className="hidden 2xl:inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[10.5px] font-semibold uppercase tracking-wider whitespace-nowrap"
               style={{
                 backgroundColor: "var(--dash-accent-bg)",
                 color: "var(--dash-accent)",
@@ -98,7 +99,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Primary Dashboard Navigation */}
-          <nav aria-label="Dashboard Navigation" className="hidden xl:flex items-center gap-1 shrink-0">
+          <nav aria-label="Dashboard Navigation" className="hidden xl:flex items-center gap-0.5 shrink-0">
             {DASHBOARD_NAV_LINKS.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href, item.exact);
@@ -106,7 +107,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[12.5px] font-medium whitespace-nowrap transition-all"
                   style={{
                     backgroundColor: active ? "var(--dash-accent-bg)" : "transparent",
                     color: active ? "var(--dash-accent)" : "var(--dash-text-muted)",
@@ -165,7 +166,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     color: "var(--dash-text)",
                   }}
                 >
-                  {PERMISSION_ROLE_LIST.map((r) => (
+                  {data.permissionTiers.map((r) => (
                     <option key={r.id} value={r.id}>
                       Role: {r.label}
                     </option>
@@ -176,12 +177,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/docs"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12.5px] font-mono transition-colors"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[12.5px] font-mono whitespace-nowrap transition-colors"
               style={{ color: "var(--dash-text-muted)" }}
               title="Open Documentation & Command Book"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Docs</span>
+              <span className="hidden 2xl:inline">Docs</span>
             </Link>
 
             {user && (

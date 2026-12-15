@@ -34,7 +34,6 @@ import {
 } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import {
-  PERMISSION_TIERS,
   type AgentChatMessage,
   type ApprovalRequest,
 } from "@/lib/platform-types";
@@ -189,8 +188,8 @@ function statusStyle(status: ApprovalRequest["status"]): {
 }
 
 export default function ApprovalsAndChatPage() {
-  const { data, syncing, refresh, postAction, showToast, actingRole } = useDashboard();
-  const roleSpec = PERMISSION_TIERS[actingRole];
+  const { data, syncing, refresh, postAction, showToast, activeRoleSpec } = useDashboard();
+  const roleSpec = activeRoleSpec;
 
   // Approvals state
   const [filter, setFilter] = useState<ApprovalFilter>("pending");
@@ -390,7 +389,7 @@ export default function ApprovalsAndChatPage() {
     if (!content || sendingChat) return;
     if (!roleSpec.permissions.chatAndInvokeAgents) {
       showToast(
-        `Role '${roleSpec.label}' is read-only and cannot send commands to agents.`,
+        `Tier '${roleSpec.label}' does not have permission to send commands to agents.`,
         "err"
       );
       return;
@@ -424,11 +423,22 @@ export default function ApprovalsAndChatPage() {
     await sendMessageContent(chatInput);
   };
 
-  const roleAuthoritySummary = roleSpec.permissions.approveCriticalActions
-    ? "Can approve & reject all risk levels (Critical, High, Medium, Low) and send live commands."
-    : roleSpec.permissions.approveOperationalActions
-    ? "Can approve Medium & Low operational actions and chat with agents. High & Critical actions require Admin or Owner."
-    : "Read-only compliance access: can inspect queues and traces, but cannot resolve approvals or dispatch agent commands.";
+  const roleAuthoritySummary =
+    roleSpec.permissions.approveCriticalActions && roleSpec.permissions.approveOperationalActions
+      ? roleSpec.permissions.chatAndInvokeAgents
+        ? "Can approve & reject all risk levels (Critical, High, Medium, Low) and send live commands."
+        : "Can approve & reject all risk levels (Critical, High, Medium, Low). Agent chat is disabled for this tier."
+      : roleSpec.permissions.approveCriticalActions
+      ? roleSpec.permissions.chatAndInvokeAgents
+        ? "Can approve High & Critical risk actions and send live commands. Operational approvals are disabled for this tier."
+        : "Can approve High & Critical risk actions. Operational approvals and agent chat are disabled for this tier."
+      : roleSpec.permissions.approveOperationalActions
+      ? roleSpec.permissions.chatAndInvokeAgents
+        ? "Can approve Medium & Low operational actions and chat with agents. High & Critical actions require Critical Approval permission."
+        : "Can approve Medium & Low operational actions. High & Critical actions and agent chat are disabled for this tier."
+      : roleSpec.permissions.chatAndInvokeAgents
+      ? "Can chat with agents and inspect queues, but cannot resolve approval requests."
+      : "Read-only compliance access: can inspect queues and traces, but cannot resolve approvals or dispatch agent commands.";
 
   const roleBadgeTokens = roleSpec.permissions.approveCriticalActions
     ? { bg: "var(--dash-green-bg)", fg: "var(--dash-green)", border: "var(--dash-green)" }
@@ -518,6 +528,7 @@ export default function ApprovalsAndChatPage() {
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               Active Tier: {roleSpec.label}
+              {roleSpec.isBuiltIn === false ? " · Custom" : ""}
             </span>
             <p className="text-[13px] dash-text-muted">{roleAuthoritySummary}</p>
           </div>
@@ -1008,8 +1019,8 @@ export default function ApprovalsAndChatPage() {
                                 <Lock className="w-3.5 h-3.5 shrink-0" />
                                 <span>
                                   {needsCritical
-                                    ? `Role '${roleSpec.label}' cannot resolve ${item.riskLevel}-risk actions (Admin or Owner required).`
-                                    : `Role '${roleSpec.label}' is read-only and cannot resolve approvals.`}
+                                    ? `Tier '${roleSpec.label}' cannot resolve ${item.riskLevel}-risk actions (Critical Approval permission required).`
+                                    : `Tier '${roleSpec.label}' does not have operational approval permission.`}
                                 </span>
                               </span>
                               <Link href="/dashboard/keys" className="underline font-semibold">
@@ -1477,8 +1488,8 @@ export default function ApprovalsAndChatPage() {
                   <span className="inline-flex items-center gap-1.5">
                     <Lock className="w-4 h-4 shrink-0" />
                     <span>
-                      Viewer / Auditor tier is read-only. Switch to Operator or higher to message
-                      agents.
+                      Tier &lsquo;{roleSpec.label}&rsquo; cannot message agents. Switch to a tier
+                      with Chat &amp; Invoke permission.
                     </span>
                   </span>
                   <Link href="/dashboard/keys" className="underline font-semibold">
