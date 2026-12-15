@@ -222,6 +222,11 @@ export function Navbar() {
 
   const isRouteActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
+  // Dashboard routes render their own dedicated control-plane navbar with Dark/Light toggle
+  if (pathname?.startsWith("/dashboard")) {
+    return null;
+  }
+
   return (
     <div ref={headerRef} className="fixed top-0 left-0 right-0 z-50">
       {/* Slim High-Converting Value Bar (Anchoring 2x Lower Pricing + 95.6% Savings) */}

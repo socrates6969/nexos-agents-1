@@ -278,3 +278,166 @@ body {
     animation: none !important;
   }
 }
+
+/* ============================================================================
+   Nexos Dashboard Control Plane — Native Dark & Light Theme System
+   ============================================================================ */
+.nexos-dash {
+  min-height: 100vh;
+  background-color: var(--dash-bg);
+  color: var(--dash-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.nexos-dash[data-theme="dark"] {
+  --dash-bg: #030710;
+  --dash-surface: #0a101f;
+  --dash-surface-2: #111a2e;
+  --dash-surface-hover: #17233d;
+  --dash-border: rgba(127, 200, 255, 0.14);
+  --dash-border-strong: rgba(127, 200, 255, 0.34);
+  --dash-text: #f0f8ff;
+  --dash-text-muted: rgba(204, 233, 255, 0.74);
+  --dash-text-subtle: rgba(204, 233, 255, 0.5);
+  --dash-accent: #7fc8ff;
+  --dash-accent-strong: #006ddd;
+  --dash-accent-bg: rgba(0, 109, 221, 0.18);
+  --dash-green: #6ce9a6;
+  --dash-green-bg: rgba(2, 122, 72, 0.24);
+  --dash-amber: #fec84b;
+  --dash-amber-bg: rgba(181, 71, 8, 0.24);
+  --dash-red: #fda29b;
+  --dash-red-bg: rgba(180, 35, 24, 0.24);
+  --dash-purple: #d5c3f7;
+  --dash-purple-bg: rgba(126, 101, 174, 0.22);
+  --dash-input-bg: #060b16;
+  --dash-code-bg: #050914;
+  --dash-nav-bg: rgba(6, 11, 22, 0.92);
+  --dash-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+.nexos-dash[data-theme="light"] {
+  --dash-bg: #f3f6fb;
+  --dash-surface: #ffffff;
+  --dash-surface-2: #eef4fb;
+  --dash-surface-hover: #e3eef9;
+  --dash-border: #d5e2ef;
+  --dash-border-strong: #7cb4e8;
+  --dash-text: #0b1324;
+  --dash-text-muted: #3b506b;
+  --dash-text-subtle: #647992;
+  --dash-accent: #006ddd;
+  --dash-accent-strong: #0055b3;
+  --dash-accent-bg: #e5f3ff;
+  --dash-green: #027a48;
+  --dash-green-bg: #ecfdf3;
+  --dash-amber: #b54708;
+  --dash-amber-bg: #fffaeb;
+  --dash-red: #b42318;
+  --dash-red-bg: #fef3f2;
+  --dash-purple: #6941c6;
+  --dash-purple-bg: #f4f3ff;
+  --dash-input-bg: #ffffff;
+  --dash-code-bg: #0b1324;
+  --dash-nav-bg: rgba(255, 255, 255, 0.94);
+  --dash-shadow: 0 8px 24px rgba(11, 19, 36, 0.06);
+}
+
+.dash-card {
+  background-color: var(--dash-surface);
+  border: 1px solid var(--dash-border);
+  border-radius: 16px;
+  box-shadow: var(--dash-shadow);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.dash-card-muted {
+  background-color: var(--dash-surface-2);
+  border: 1px solid var(--dash-border);
+  border-radius: 12px;
+}
+
+.dash-input {
+  width: 100%;
+  background-color: var(--dash-input-bg);
+  border: 1px solid var(--dash-border);
+  color: var(--dash-text);
+  border-radius: 10px;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.dash-input::placeholder {
+  color: var(--dash-text-subtle);
+}
+.dash-input:focus {
+  outline: none;
+  border-color: var(--dash-accent);
+  box-shadow: 0 0 0 3px var(--dash-accent-bg);
+}
+
+.dash-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: #006ddd;
+  color: #ffffff;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.6rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background-color 160ms ease, transform 140ms ease, box-shadow 180ms ease;
+}
+.dash-btn-primary:hover:not(:disabled) {
+  background-color: #0059b8;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0, 109, 221, 0.28);
+}
+.dash-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dash-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--dash-surface-2);
+  color: var(--dash-text);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.6rem 1.05rem;
+  border-radius: 10px;
+  border: 1px solid var(--dash-border);
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.dash-btn-secondary:hover:not(:disabled) {
+  border-color: var(--dash-accent);
+  background-color: var(--dash-surface-hover);
+}
+.dash-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dash-code {
+  background-color: var(--dash-code-bg);
+  color: #e5f4ff;
+  border: 1px solid rgba(127, 200, 255, 0.18);
+  border-radius: 12px;
+  font-family: var(--font-mono), monospace;
+}
+
+.dash-text-muted {
+  color: var(--dash-text-muted);
+}
+
+.dash-text-subtle {
+  color: var(--dash-text-subtle);
+}

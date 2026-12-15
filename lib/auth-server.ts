@@ -2,6 +2,21 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { cookies } from "next/headers";
+import {
+  PERMISSION_TIERS,
+  type AgentChatMessage,
+  type ApprovalRequest,
+  type ConsensusProtocol,
+  type CustomTrainingDataset,
+  type LiveTelemetryEvent,
+  type PermissionRole,
+  type QueenType,
+  type SubAgentSpec,
+  type SwarmTopology,
+  type WorkspaceApiKey,
+  type WorkspaceMember,
+} from "./platform-types";
+import { pickNeuralMeshProgramsForTask } from "./neural-mesh-catalog";
 
 export type PlanTier = "free_locked" | "builder" | "growth" | "scale" | "enterprise";
 
@@ -31,6 +46,18 @@ export interface UserAgentRecord {
   monthlySavedUsd: number;
   cacheHitPct: number;
   createdAt: string;
+  companySector?: string;
+  useCase?: string;
+  topology?: SwarmTopology;
+  queenType?: QueenType;
+  consensus?: ConsensusProtocol;
+  workerCount?: number;
+  subAgents?: SubAgentSpec[];
+  trainingPacks?: string[];
+  trainedRepos?: string[];
+  connectedApis?: string[];
+  harnessTrained?: boolean;
+  lastActiveAt?: string;
 }
 
 export interface StoredUser {
@@ -48,6 +75,12 @@ export interface StoredUser {
   upgradedAt?: string;
   agents: UserAgentRecord[];
   sharedMemory: SharedMemoryEntry[];
+  apiKeys?: WorkspaceApiKey[];
+  members?: WorkspaceMember[];
+  approvals?: ApprovalRequest[];
+  messages?: AgentChatMessage[];
+  liveEvents?: LiveTelemetryEvent[];
+  trainingDatasets?: CustomTrainingDataset[];
   routingConfig: {
     reflexCacheEnabled: boolean;
     piiRedactionEnabled: boolean;
@@ -146,6 +179,11 @@ const USERS_FILE = path.join(DATA_DIR, "users.json");
 
 const globalStore = globalThis as unknown as { __nexosUsers?: Record<string, StoredUser> };
 
+function maskKey(k: string): string {
+  if (k.length <= 14) return `${k.slice(0, 6)}••••`;
+  return `${k.slice(0, 12)}••••${k.slice(-4)}`;
+}
+
 function defaultSeedAgents(): UserAgentRecord[] {
   return [
     {
@@ -161,6 +199,22 @@ function defaultSeedAgents(): UserAgentRecord[] {
       monthlySavedUsd: 9810,
       cacheHitPct: 68.4,
       createdAt: "2026-12-01T09:00:00Z",
+      companySector: "FinTech & Banking",
+      useCase: "Automated ASC-606 ledger verification, Stripe refund reconciliation & FX audit",
+      topology: "mesh",
+      consensus: "gossip-crdt",
+      workerCount: 4,
+      subAgents: [
+        { id: "w_fin1", name: "Ledger Auditor", role: "finance", useCase: "Decimal(ROUND_HALF_EVEN) validation" },
+        { id: "w_fin2", name: "Stripe Sync", role: "backend", useCase: "Idempotent webhook reconciliation" },
+        { id: "w_fin3", name: "Compliance Guard", role: "legal", useCase: "SOX-404 & ASC-606 evidence logs" },
+        { id: "w_fin4", name: "QA Verifier", role: "qa", useCase: "Zero-drift balance assertions" },
+      ],
+      trainingPacks: ["pack_finance_quant", "pack_backend_systems", "pack_legal_compliance"],
+      trainedRepos: ["github.com/acme/billing-core"],
+      connectedApis: ["finance_macro", "github_packages"],
+      harnessTrained: true,
+      lastActiveAt: new Date().toISOString(),
     },
     {
       id: "ag_hive_sec",
@@ -175,6 +229,24 @@ function defaultSeedAgents(): UserAgentRecord[] {
       monthlySavedUsd: 5490,
       cacheHitPct: 61.2,
       createdAt: "2026-12-05T14:30:00Z",
+      companySector: "Cybersecurity & Cloud Infra",
+      useCase: "Pre-merge vulnerability auditing, RBAC checks & quadratic patch approval",
+      topology: "hierarchical-mesh",
+      queenType: "strategic",
+      consensus: "quadratic",
+      workerCount: 5,
+      subAgents: [
+        { id: "w_sec1", name: "Security Queen", role: "security", useCase: "Decompose threat model & enforce PBFT/QV" },
+        { id: "w_sec2", name: "AppSec Scanner", role: "security", useCase: "OWASP & OSV CVE audit" },
+        { id: "w_sec3", name: "Patch Coder", role: "backend", useCase: "Synthesize minimal verified patches" },
+        { id: "w_sec4", name: "Test Runner", role: "qa", useCase: "Execute Firecracker regression tests" },
+        { id: "w_sec5", name: "Infra Reviewer", role: "devops", useCase: "Zero-trust IAM & secret checks" },
+      ],
+      trainingPacks: ["pack_security_appsec", "pack_backend_systems", "pack_devops_sre"],
+      trainedRepos: ["github.com/acme/platform-infra"],
+      connectedApis: ["osv_security", "github_packages"],
+      harnessTrained: true,
+      lastActiveAt: new Date().toISOString(),
     },
     {
       id: "ag_deep_support",
@@ -189,6 +261,21 @@ function defaultSeedAgents(): UserAgentRecord[] {
       monthlySavedUsd: 16240,
       cacheHitPct: 74.1,
       createdAt: "2026-12-09T11:15:00Z",
+      companySector: "B2B SaaS & Enterprise",
+      useCase: "Sub-second production incident triage, log correlation & automated hotfix drafts",
+      topology: "star",
+      consensus: "raft",
+      workerCount: 3,
+      subAgents: [
+        { id: "w_sre1", name: "Incident Router", role: "devops", useCase: "Correlate alerts & runbooks" },
+        { id: "w_sre2", name: "Root-Cause Coder", role: "backend", useCase: "Pinpoint stack trace regressions" },
+        { id: "w_sre3", name: "Comms Drafter", role: "email_ops", useCase: "Draft customer status updates" },
+      ],
+      trainingPacks: ["pack_devops_sre", "pack_backend_systems", "pack_email_outbound"],
+      trainedRepos: ["github.com/acme/sre-runbooks"],
+      connectedApis: ["github_packages", "osv_security"],
+      harnessTrained: true,
+      lastActiveAt: new Date().toISOString(),
     },
   ];
 }
@@ -200,23 +287,221 @@ function defaultSeedMemory(): SharedMemoryEntry[] {
       value: "Use Decimal(ROUND_HALF_EVEN) and recognize revenue strictly at control-transfer timestamp.",
       sourceAgent: "FinOps Billing Reconciliation Swarm",
       verified: true,
-      updatedAt: "2026-12-13T08:00:00Z",
+      updatedAt: "2026-12-14T08:00:00Z",
     },
     {
       key: "hazard:distributed_lock_order",
       value: "Always acquire account locks in deterministic sorted(account_id) order to eliminate AB-BA deadlocks.",
       sourceAgent: "Autonomous Security Audit Hive-Mind",
       verified: true,
-      updatedAt: "2026-12-13T10:15:00Z",
+      updatedAt: "2026-12-14T10:15:00Z",
     },
     {
       key: "route:easy_triage_tier",
-      value: "Route ticket classification & JSON extraction to gemini-4-hydrogen ($1.50/$7.50) — 95.3% cheaper than GPT-6.3 Astra.",
+      value: "Route ticket classification & JSON extraction to gemini-4-hydrogen ($1.50/$7.50) — 85% cheaper than GPT-6.3 Astra with 100% accuracy.",
       sourceAgent: "Nexos Dynamic LLM Router",
       verified: true,
-      updatedAt: "2026-12-13T12:40:00Z",
+      updatedAt: "2026-12-14T12:40:00Z",
+    },
+    {
+      key: "engram:nextjs_tailwind_v3_scrim",
+      value: "In Tailwind CSS v3.4, use 5%-increment opacity utilities (/80, /45) or arbitrary /[0.72] syntax; non-5% steps like /72 are silently dropped.",
+      sourceAgent: "Neural Mesh Frontend Specialist",
+      verified: true,
+      updatedAt: "2026-12-14T19:15:00Z",
     },
   ];
+}
+
+function defaultSeedApprovals(): ApprovalRequest[] {
+  return [
+    {
+      id: "apr_prod_pr_482",
+      agentId: "ag_hive_sec",
+      agentName: "Autonomous Security Audit Hive-Mind",
+      title: "Merge Security Patch PR #482 (Timing-Safe HMAC)",
+      actionType: "code_merge",
+      riskLevel: "high",
+      summary: "All 5 Hive-Mind specialists voted +10.0 (Quadratic Consensus) to patch auth token verification with crypto.timingSafeEqual.",
+      estimatedCostUsd: 0.04,
+      payloadPreview: "git merge --squash fix/timing-safe-hmac -> main (6/6 Firecracker tests passed)",
+      status: "pending",
+      requestedAt: new Date(Date.now() - 1000 * 60 * 14).toISOString(),
+    },
+    {
+      id: "apr_stripe_refund_batch",
+      agentId: "ag_swarm_finops",
+      agentName: "FinOps Billing Reconciliation Swarm",
+      title: "Issue 3 Duplicate-Charge Refunds ($477.00 total)",
+      actionType: "refund",
+      riskLevel: "critical",
+      summary: "Detected 3 duplicate HTTP-429 retry charges on Stripe invoices #4421, #4429, #4435. Idempotency keys verified.",
+      estimatedCostUsd: 477.0,
+      payloadPreview: "stripe.refunds.create({ invoices: ['in_4421', 'in_4429', 'in_4435'], reason: 'duplicate' })",
+      status: "pending",
+      requestedAt: new Date(Date.now() - 1000 * 60 * 6).toISOString(),
+    },
+  ];
+}
+
+function defaultSeedMessages(): AgentChatMessage[] {
+  return [
+    {
+      id: "msg_welcome_mesh",
+      agentId: "neural-mesh",
+      agentName: "Nexos Neural Mesh",
+      sender: "neural-mesh",
+      senderLabel: "Neural Mesh Core (Hebbwise + 1,541 Programs)",
+      content:
+        "Real-time bridge online. Connect Antigravity or any LLM via MCP — I will intercept known hazards, recall verified engrams at $0, route every turn optimally, and stream live agent activity here.",
+      routedModel: "hebbwise-kan-router",
+      tokensSavedPct: 95.6,
+      costUsd: 0,
+      timestamp: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
+    },
+    {
+      id: "msg_sec_hive_ready",
+      agentId: "ag_hive_sec",
+      agentName: "Autonomous Security Audit Hive-Mind",
+      sender: "agent",
+      senderLabel: "Security Queen (Quadratic Hive-Mind)",
+      content:
+        "PR #482 passed 6/6 sandbox tests and reached +10.0 quadratic consensus. Waiting for your approval in the Approvals tab before merging.",
+      routedModel: "claude-sonnet-5-5",
+      tokensSavedPct: 80.0,
+      costUsd: 0.0042,
+      timestamp: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
+    },
+  ];
+}
+
+function defaultSeedLiveEvents(): LiveTelemetryEvent[] {
+  const now = Date.now();
+  return [
+    {
+      id: "evt_01",
+      agentId: "ag_swarm_finops",
+      agentName: "FinOps Billing Reconciliation Swarm",
+      source: "mcp",
+      action: "Verified ASC-606 cutoff batch via Reflex Cache engram",
+      routedModel: "neural-mesh-reflex-cache",
+      promptTokens: 0,
+      completionTokens: 0,
+      costUsd: 0,
+      savedUsd: 0.084,
+      latencyMs: 3.1,
+      engramHit: true,
+      status: "completed",
+      timestamp: new Date(now - 1000 * 95).toISOString(),
+    },
+    {
+      id: "evt_02",
+      agentId: "ag_hive_sec",
+      agentName: "Autonomous Security Audit Hive-Mind",
+      source: "mcp",
+      action: "Requested approval for PR #482 (Timing-Safe HMAC)",
+      routedModel: "claude-sonnet-5-5",
+      promptTokens: 340,
+      completionTokens: 210,
+      costUsd: 0.0028,
+      savedUsd: 0.0112,
+      latencyMs: 412,
+      engramHit: false,
+      status: "awaiting_approval",
+      timestamp: new Date(now - 1000 * 240).toISOString(),
+    },
+    {
+      id: "evt_03",
+      agentId: "ag_deep_support",
+      agentName: "L2 Code & Incident Triage Deep Agent",
+      source: "neural-mesh",
+      action: "Classified 42 support tickets via Gemini 4 Hydrogen (-85%)",
+      routedModel: "gemini-4-hydrogen",
+      promptTokens: 280,
+      completionTokens: 95,
+      costUsd: 0.0011,
+      savedUsd: 0.0076,
+      latencyMs: 188,
+      engramHit: false,
+      status: "completed",
+      timestamp: new Date(now - 1000 * 480).toISOString(),
+    },
+  ];
+}
+
+export function ensureWorkspaceDefaults(u: StoredUser): StoredUser {
+  if (!u.role) u.role = u.email === ADMIN_EMAIL ? "admin" : "member";
+  if (!Array.isArray(u.sharedMemory)) u.sharedMemory = defaultSeedMemory();
+  if (!Array.isArray(u.apiKeys) || u.apiKeys.length === 0) {
+    u.apiKeys = [
+      {
+        id: "key_primary_workspace",
+        name: u.role === "admin" ? "Master Admin Key (Antigravity)" : "Primary Workspace Key",
+        key: u.apiKey,
+        preview: maskKey(u.apiKey),
+        role: "owner",
+        createdBy: u.name,
+        createdAt: u.createdAt,
+        lastUsedAt: new Date().toISOString(),
+        monthlySpendCapUsd: u.routingConfig?.monthlyBudgetCapUsd || 5000,
+        revoked: false,
+        clientHint: "Antigravity / Cloud MCP",
+      },
+    ];
+  }
+  if (!Array.isArray(u.members) || u.members.length === 0) {
+    u.members = [
+      {
+        id: "mem_owner_01",
+        name: u.name,
+        email: u.email,
+        role: "owner",
+        status: "active",
+        addedAt: u.createdAt,
+      },
+      {
+        id: "mem_arch_02",
+        name: "Maya Lin",
+        email: "maya@workspace.ai",
+        role: "architect",
+        status: "active",
+        addedAt: u.createdAt,
+      },
+      {
+        id: "mem_ops_03",
+        name: "Jordan Patel",
+        email: "ops@workspace.ai",
+        role: "operator",
+        status: "active",
+        addedAt: u.createdAt,
+      },
+    ];
+  }
+  if (!Array.isArray(u.approvals)) u.approvals = defaultSeedApprovals();
+  if (!Array.isArray(u.messages)) u.messages = defaultSeedMessages();
+  if (!Array.isArray(u.liveEvents)) u.liveEvents = defaultSeedLiveEvents();
+  if (!Array.isArray(u.trainingDatasets)) {
+    u.trainingDatasets = [
+      {
+        id: "ds_seed_repo",
+        name: "billing-core & platform-infra repos",
+        kind: "repo",
+        source: "github.com/acme/billing-core",
+        bytes: 4_820_000,
+        linkedAgentIds: ["ag_swarm_finops", "ag_hive_sec"],
+        createdAt: u.createdAt,
+      },
+    ];
+  }
+  return u;
+}
+
+export function hasRolePermission(
+  role: PermissionRole,
+  permission: keyof (typeof PERMISSION_TIERS)["owner"]["permissions"]
+): boolean {
+  const tier = PERMISSION_TIERS[role];
+  return Boolean(tier && tier.permissions[permission]);
 }
 
 function loadUsers(): Record<string, StoredUser> {
@@ -231,11 +516,7 @@ function loadUsers(): Record<string, StoredUser> {
     }
   }
   const map = globalStore.__nexosUsers ?? (globalStore.__nexosUsers = {});
-  // Backfill new fields for any legacy users stored prior to v2.2
-  Object.values(map).forEach((u) => {
-    if (!u.role) u.role = u.email === ADMIN_EMAIL ? "admin" : "member";
-    if (!Array.isArray(u.sharedMemory)) u.sharedMemory = defaultSeedMemory();
-  });
+  Object.values(map).forEach((u) => ensureWorkspaceDefaults(u));
   return map;
 }
 
@@ -327,7 +608,7 @@ export function toPublicUser(u: StoredUser): PublicUser {
     billingCycle: u.billingCycle,
     seats: u.seats,
     paid: isAdmin || u.plan !== "free_locked",
-    apiKeyPreview: `${u.apiKey.slice(0, 12)}••••${u.apiKey.slice(-4)}`,
+    apiKeyPreview: maskKey(u.apiKey),
     apiKeyFull: u.apiKey,
     createdAt: u.createdAt,
     upgradedAt: u.upgradedAt,
@@ -339,7 +620,7 @@ export function ensureAdminAccount(): StoredUser {
   const users = loadUsers();
   let admin = Object.values(users).find((u) => u.email === ADMIN_EMAIL);
   if (!admin) {
-    admin = {
+    admin = ensureWorkspaceDefaults({
       id: "usr_nexos_admin_root",
       email: ADMIN_EMAIL,
       name: "Nexos Founder Admin",
@@ -362,13 +643,16 @@ export function ensureAdminAccount(): StoredUser {
         mediumModel: "claude-sonnet-5-5",
         hardModel: "gpt-6-3-astra",
       },
-    };
+    });
     users[admin.id] = admin;
     saveUsers(users);
-  } else if (admin.role !== "admin") {
-    admin.role = "admin";
-    admin.plan = "enterprise";
-    saveUsers(users);
+  } else {
+    ensureWorkspaceDefaults(admin);
+    if (admin.role !== "admin") {
+      admin.role = "admin";
+      admin.plan = "enterprise";
+      saveUsers(users);
+    }
   }
   return admin;
 }
@@ -382,21 +666,41 @@ export function findUserByEmail(email: string): StoredUser | null {
   return Object.values(users).find((u) => u.email === norm) || null;
 }
 
-export function findUserByApiKey(apiKey: string): StoredUser | null {
+export function findUserAndKeyByApiKey(
+  apiKey: string
+): { user: StoredUser; keyRecord: WorkspaceApiKey | null; role: PermissionRole } | null {
   const clean = apiKey.trim();
   if (!clean) return null;
   if (clean === ADMIN_API_KEY) {
-    return ensureAdminAccount();
+    const admin = ensureAdminAccount();
+    const rec = admin.apiKeys?.find((k) => k.key === clean && !k.revoked) || null;
+    return { user: admin, keyRecord: rec, role: "owner" };
   }
   const users = loadUsers();
-  return Object.values(users).find((u) => u.apiKey === clean) || null;
+  for (const u of Object.values(users)) {
+    ensureWorkspaceDefaults(u);
+    const matchedKey = (u.apiKeys || []).find((k) => !k.revoked && k.key === clean);
+    if (matchedKey) {
+      matchedKey.lastUsedAt = new Date().toISOString();
+      return { user: u, keyRecord: matchedKey, role: matchedKey.role };
+    }
+    if (u.apiKey === clean) {
+      return { user: u, keyRecord: u.apiKeys?.[0] || null, role: "owner" };
+    }
+  }
+  return null;
+}
+
+export function findUserByApiKey(apiKey: string): StoredUser | null {
+  return findUserAndKeyByApiKey(apiKey)?.user || null;
 }
 
 export function findUserById(id: string): StoredUser | null {
   if (id === "usr_nexos_admin_root") {
     return ensureAdminAccount();
   }
-  return loadUsers()[id] || null;
+  const users = loadUsers();
+  return Object.prototype.hasOwnProperty.call(users, id) ? ensureWorkspaceDefaults(users[id]) : null;
 }
 
 export function createUserAccount(input: {
@@ -415,7 +719,7 @@ export function createUserAccount(input: {
     throw new Error("An account with this email already exists.");
   }
   const id = `usr_${crypto.randomBytes(8).toString("hex")}`;
-  const user: StoredUser = {
+  const user = ensureWorkspaceDefaults({
     id,
     email: normEmail,
     name: input.name.trim() || normEmail.split("@")[0],
@@ -437,17 +741,123 @@ export function createUserAccount(input: {
       mediumModel: "claude-sonnet-5-5",
       hardModel: "claude-opus-5-5",
     },
-  };
+  });
   users[id] = user;
   saveUsers(users);
   return user;
 }
 
 export function updateUser(user: StoredUser): StoredUser {
+  ensureWorkspaceDefaults(user);
   const users = loadUsers();
   users[user.id] = user;
   saveUsers(users);
   return user;
+}
+
+export function recordLiveTelemetry(
+  user: StoredUser,
+  event: Omit<LiveTelemetryEvent, "id" | "timestamp">
+): LiveTelemetryEvent {
+  ensureWorkspaceDefaults(user);
+  const item: LiveTelemetryEvent = {
+    ...event,
+    id: `evt_${crypto.randomBytes(5).toString("hex")}`,
+    timestamp: new Date().toISOString(),
+  };
+  user.liveEvents = [item, ...(user.liveEvents || [])].slice(0, 60);
+  const ag = user.agents.find((a) => a.id === event.agentId);
+  if (ag) {
+    ag.monthlyRuns += 1;
+    ag.monthlyCostUsd = Number((ag.monthlyCostUsd + event.costUsd).toFixed(4));
+    ag.monthlySavedUsd = Number((ag.monthlySavedUsd + event.savedUsd).toFixed(4));
+    ag.lastActiveAt = item.timestamp;
+  }
+  updateUser(user);
+  return item;
+}
+
+/**
+ * Real-Time Neural Mesh Solver:
+ * Recalls verified past solutions from CRDT Shared Memory, runs ObstaclePredictor hazards,
+ * selects matching Rust & Python programs from the 1,541-program Neural Mesh + Hebbwise catalog,
+ * and synthesizes an optimized prompt + LLM route.
+ */
+export function runNeuralMeshEngine(user: StoredUser, problem: string, roleHint?: string) {
+  ensureWorkspaceDefaults(user);
+  const low = problem.toLowerCase();
+  const words = low.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+
+  const matchedEngrams = user.sharedMemory.filter((m) => {
+    const hay = `${m.key} ${m.value} ${m.sourceAgent}`.toLowerCase();
+    return words.some((w) => hay.includes(w));
+  });
+
+  const hazards: { id: string; severity: string; mitigation: string }[] = [];
+  if (/(billing|payment|invoice|decimal|stripe|ledger|price|revenue|refund)/i.test(low)) {
+    hazards.push({
+      id: "HZ-FIN-01",
+      severity: "HIGH",
+      mitigation: "Use Decimal(ROUND_HALF_EVEN) for all monetary math and enforce atomic idempotency keys.",
+    });
+  }
+  if (/(lock|thread|async|concurrent|race|deadlock|queue|worker|swarm)/i.test(low)) {
+    hazards.push({
+      id: "HZ-CONC-02",
+      severity: "HIGH",
+      mitigation: "Enforce deterministic sorted lock ordering and bounded backpressure queues.",
+    });
+  }
+  if (/(auth|token|secret|key|rbac|sql|permission|security|xss|csrf|eval)/i.test(low)) {
+    hazards.push({
+      id: "HZ-SEC-03",
+      severity: "CRITICAL",
+      mitigation: "Use crypto.timingSafeEqual, strict RBAC role checks, and Object.hasOwn guards.",
+    });
+  }
+
+  const matchedPrograms = pickNeuralMeshProgramsForTask(problem, 5);
+  const isEasy = /(classify|extract|tag|summarize|triage|format|json)/i.test(low) && !/(audit|formal|deadlock|security)/i.test(low);
+  const isFlagship = /(formal|security audit|byzantine|architecture|proof|sox|crdt)/i.test(low);
+  const isCoding = /(refactor|typescript|python|rust|api|component|sql|bug|fix)/i.test(low);
+
+  const engramHit = matchedEngrams.length > 0 && user.routingConfig.reflexCacheEnabled;
+  const routedModel = engramHit
+    ? "neural-mesh-reflex-cache"
+    : isEasy
+    ? user.routingConfig.easyModel || "gemini-4-hydrogen"
+    : isFlagship
+    ? user.routingConfig.hardModel || "gpt-6-3-astra"
+    : isCoding
+    ? user.routingConfig.mediumModel || "claude-sonnet-5-5"
+    : "gpt-5-4";
+  const savingsPct = engramHit ? 100 : isEasy ? 85 : isCoding ? 80 : isFlagship ? 64.4 : 72.2;
+
+  const craftedPrompt = [
+    `[NEXOS NEURAL MESH · EPHEMERAL HARNESS v2 · HEBBWISE ROUTER]`,
+    `Role: ${roleHint || "Autonomous Specialist"} | Routed Tier: ${routedModel} (-${savingsPct}% spend)`,
+    `Objective: ${problem.trim()}`,
+    matchedEngrams.length > 0
+      ? `Recalled Verified Past Solutions (${matchedEngrams.length}):\n${matchedEngrams
+          .slice(0, 3)
+          .map((e) => `- [${e.key}] ${e.value}`)
+          .join("\n")}`
+      : `Recalled Solutions: None exact — distilling new engram upon verification.`,
+    hazards.length > 0
+      ? `Pre-Flight Invariants:\n${hazards.map((h) => `- ${h.id} (${h.severity}): ${h.mitigation}`).join("\n")}`
+      : `Pre-Flight Invariants: Verify deterministic output schema and zero regressions.`,
+    `Active Neural Mesh Programs: ${matchedPrograms.map((p) => `${p.name} [${p.path}]`).join(" · ")}`,
+  ].join("\n\n");
+
+  return {
+    engramHit,
+    routedModel,
+    savingsPct,
+    matchedEngrams: matchedEngrams.slice(0, 5),
+    hazards,
+    matchedPrograms,
+    craftedPrompt,
+  };
 }
 
 export async function getSessionUser(): Promise<StoredUser | null> {

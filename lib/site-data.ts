@@ -924,8 +924,8 @@ export const DOC_GROUPS: DocGroupSpec[] = [
   {
     id: "getting-started",
     title: "Getting Started",
-    subtitle: "Provision workspaces, install Apache-2.0 SDKs, and wire live Streamable HTTP Cloud MCP into your editors.",
-    slugs: ["langsmith/langsmith-setup-overview", "cloud-mcp"],
+    subtitle: "Provision workspaces, install Apache-2.0 SDKs, wire Cloud MCP, and master every CLI, SDK & Neural Mesh command.",
+    slugs: ["langsmith/langsmith-setup-overview", "cloud-mcp", "command-book"],
   },
   {
     id: "collective-intelligence",
@@ -1177,9 +1177,274 @@ curl -sS -X POST https://nexos-agents-1.vercel.app/api/mcp \\
       },
     ],
     related: [
+      { label: "Complete Nexos Command Book", href: "/docs/command-book" },
       { label: "Decentralized CRDT Swarms", href: "/docs/swarms" },
       { label: "Dynamic LLM Routing", href: "/docs/dynamic-routing" },
       { label: "Tool Gateway Governance", href: "/docs/langsmith/tool-gateway" },
+    ],
+  },
+
+  "command-book": {
+    slug: "command-book",
+    section: "Getting Started",
+    groupId: "getting-started",
+    readingTime: "12 min read",
+    sourcePage: { label: "Control Plane Dashboard", href: "/dashboard" },
+    title: "Complete Nexos Command Book",
+    description:
+      "End-to-end operational reference covering Antigravity & editor MCP configs, all 16 live Cloud MCP JSON-RPC 2.0 tools and 4 resources, Grok-style TypeScript & Python v3.0 SDK builders, Ruvnet-parity Swarm/Hive-Mind topologies, 1,541 Neural Mesh & Hebbwise CLI commands, 5-tier RBAC governance, and ZIP code export URLs.",
+    highlights: [
+      "Copy-paste Antigravity (~/.gemini/config/mcp_config.json), Cursor, VS Code, Claude Code CLI & JSON-RPC 2.0 verification commands",
+      "Complete schema & RBAC map for all 16 live Cloud MCP tools, 4 JSON resources (nexos://agents, shared-memory, approvals, neural-mesh-programs), and orchestrate_nexos_swarm",
+      "Grok-style declarative v3.0 TypeScript & Python SDKs (tool, harness, withApproval, defineAgent, defineSwarm, defineHiveMind, exportCode) + ZIP download & ZDR engram controls",
+    ],
+    sections: [
+      {
+        heading: "1. Quickstart & Antigravity / Editor MCP Setup",
+        body: "Connect any MCP-capable editor or autonomous coding agent directly to our hosted Streamable HTTP endpoint (POST https://nexos-agents-1.vercel.app/api/mcp, protocol 2025-03-26) with zero local daemon setup. Discovery calls (initialize, ping, tools/list, resources/list, prompts/list) respond immediately; execution calls authenticate with a scoped Bearer API key.",
+        table: {
+          headers: ["Client / Editor", "Config File or CLI Command", "Key Field"],
+          rows: [
+            ["Antigravity", "~/.gemini/config/mcp_config.json", "mcpServers.nexos-cloud.serverUrl"],
+            ["Cursor", "~/.cursor/mcp.json", "mcpServers.nexos-cloud.url"],
+            ["VS Code", ".vscode/mcp.json", "servers.nexos-cloud (type: http)"],
+            ["Claude Code CLI", "claude mcp add --transport http nexos-cloud https://nexos-agents-1.vercel.app/api/mcp", "--header Authorization: Bearer <KEY>"],
+          ],
+        },
+      },
+      {
+        heading: "2. All 16 Live Cloud MCP Tools & 4 Resources",
+        body: "Nexos Cloud MCP (nexos-cloud-mcp v2.3.0) exposes 16 typed JSON-RPC 2.0 tools, 4 live JSON resources (nexos://agents, nexos://shared-memory, nexos://approvals, nexos://neural-mesh-programs), and the orchestrate_nexos_swarm prompt.",
+        table: {
+          headers: ["MCP Tool Name", "Required Args (Optional)", "RBAC / Plan", "Purpose"],
+          rows: [
+            ["nexos_list_agents", "(none)", "Viewer+ · Builder+", "List workspace agents, Swarms, Hive-Minds & savings"],
+            ["nexos_pick_agent", "task", "Viewer+ · Builder+", "Hebbwise semantic gating to pick optimal specialist"],
+            ["nexos_invoke_agent", "agent_id, prompt", "Operator+ · Builder+", "Execute dashboard agent & stream live cost/output"],
+            ["nexos_neural_mesh_solve", "problem (agent_id)", "Viewer+ · Builder+", "Solve & de-risk via Engrams, SCM hazards & programs"],
+            ["nexos_craft_prompt", "goal (role)", "Viewer+ · Builder+", "Synthesize hazard-guarded prompt (-64.4% tokens)"],
+            ["nexos_run_neural_mesh_program", "query (category)", "Viewer+ · Builder+", "Search & invoke 1,541 Rust/Python Neural Mesh programs"],
+            ["nexos_create_agent_realtime", "name, goal (company_sector, architecture, topology, roles)", "Architect+ · Builder+", "Spawn & auto-train a live agent/Swarm/Hive-Mind"],
+            ["nexos_train_harness", "agent_id (training_packs, repo_url)", "Architect+ · Builder+", "Train Ephemeral Harness v2 on packs, Git repos & APIs"],
+            ["nexos_route_llm", "prompt", "Viewer+ · Builder+", "5-tier Hebbwise + KAN dynamic router across 9 models"],
+            ["nexos_predict_hazards", "prompt", "Viewer+ · Builder+", "Pre-flight Pearl SCM hazard check (HZ-FIN/CONC/SEC)"],
+            ["nexos_shared_memory_read", "(query)", "Viewer+ · Builder+", "Recall verified Cognitive Engrams at 0 LLM tokens"],
+            ["nexos_shared_memory_write", "key, value (source_agent)", "Architect+ · Builder+", "Consolidate verified fix into CRDT Shared Memory"],
+            ["nexos_swarm_dispatch", "objective (workers, topology)", "Viewer+ · Builder+", "Decompose mission across 2–16 workers with topology"],
+            ["nexos_hive_vote", "directive, proposals", "Viewer+ · Growth+", "Run Queen-Worker Quadratic Voting ballot C(v)=v²"],
+            ["nexos_request_approval", "title, summary (agent_id, action_type, risk_level, estimated_cost_usd)", "Viewer+ · Builder+", "Pause & dispatch human approval gate to Web Dashboard"],
+            ["nexos_agent_inbox", "(agent_id, reply)", "Viewer+ · Builder+", "Read live Dashboard messages/approvals or push reply"],
+          ],
+        },
+      },
+      {
+        heading: "3. Grok-Style Declarative Agent Builder SDK (TS & Python v3.0)",
+        body: "Both @nexos/sdk (TypeScript) and nexos-sdk (Python, stdlib-only) provide declarative code-first primitives for building single agents, Ruvnet-parity Swarms, and Queen-Worker Hive-Minds while keeping 100% backwards compatibility with v2.0 classes.",
+        bullets: [
+          "tool() / @tool — Declare typed tools with optional riskLevel, actionType, and approval requirements",
+          "harness() / HarnessConfig — Configure Ephemeral Harness v2 (trainingPacks, repos, publicApis, reflexCache, obstaclePredictor, hebbwiseRouter, maxToolSlice, piiRedaction)",
+          "withApproval() / with_approval() — Wrap any mutating tool with live Dashboard human approval via nexos_request_approval",
+          "NexosNeuralMeshBridge — Real-time Streamable HTTP JSON-RPC 2.0 bridge calling all 16 MCP tools & 4 resources",
+          "defineAgent / defineSwarm / defineHiveMind — Executable specs with .run(), .dispatch(), .convene(), .toAgentMarkdown(), .toHarnessMarkdown(), and .exportCode({ includeHarness })",
+        ],
+      },
+      {
+        heading: "4. Ruvnet-Parity Topologies, Queen Types & Consensus Matrix",
+        body: "Choose the exact multi-agent coordination geometry and consensus guarantee for each mission across Dashboard, MCP, TypeScript, and Python.",
+        table: {
+          headers: ["Dimension", "Supported Values", "Key Characteristics"],
+          rows: [
+            ["Swarm Topologies (6)", "hierarchical · mesh · hierarchical-mesh · ring · star · adaptive", "From deterministic sequential ring pipelines to 24+ worker hybrid CRDT meshes"],
+            ["Queen Strategies (3)", "strategic · tactical · adaptive", "Roadmap architecture, atomic ticket SLA orchestration, or live tier rebalancing"],
+            ["Consensus Protocols (5)", "quadratic · byzantine · raft · gossip-crdt · weighted", "C(v)=v² anti-Sybil voting, PBFT 2/3+1, Raft majority, LWW-CRDT, or 3× Queen weight"],
+          ],
+        },
+      },
+      {
+        heading: "5. Neural Mesh (1,541 Programs) & Hebbwise CLI Commands",
+        body: "Run any of the 1,541 local Rust (277) and Python (1,265) programs directly from your workstation — spanning 88 outside-src orchestrators, 136 src/ root modules, 250 compiled src/bin/* binaries, 74 src/* subfolders, Hebbwise WAL stream daemon, and 8 live public API connectors (/api/neural-mesh/public-data).",
+        bullets: [
+          "Rust binaries (src/bin/): cargo run --release --bin b1_exec | b14_statemerge | brain_export | codemem | d7_sona_plus | e1_default | f2_parallel | f2_quant",
+          "Python outside-src orchestrators: python hebbwise_stream_daemon.py | ephemeral_harness.py | cognitive_solver.py | unified_pipeline.py | kan_contextual_bandit.py",
+          "Live Public APIs (8 connectors): github_packages, osv_security, openalex_science, uniprot_bio, finance_macro, hf_ai_models, web_design_standards, world_knowledge",
+        ],
+      },
+      {
+        heading: "6. 5-Tier RBAC Governance & Multi-Key Scopes",
+        body: "Issue isolated Bearer API keys per developer, CI runner, or editor with independent monthly spend caps and strict 5-tier Role-Based Access Control enforced identically across Dashboard and Cloud MCP.",
+        table: {
+          headers: ["Role Tier", "Agent Create/Train", "Write CRDT Memory", "Invoke & Chat", "Approvals", "Keys & Billing"],
+          rows: [
+            ["Owner", "Yes", "Yes", "Yes", "All (Low–Critical)", "Full billing, ZDR, team & all keys"],
+            ["Admin", "Yes", "Yes", "Yes", "All (Low–Critical)", "Team roles & all workspace keys"],
+            ["Agent Architect", "Yes", "Yes", "Yes", "Low / Medium ops", "Create personal scoped keys"],
+            ["Operator", "No", "No", "Yes", "Low / Medium ops", "Create personal scoped keys"],
+            ["Viewer / Auditor", "No", "No", "No", "Read-only audit", "Read-only traces, costs & engrams"],
+          ],
+        },
+      },
+      {
+        heading: "7. Dashboard ZIP Code Export, Approvals & Legal / Engram Controls",
+        body: "Export any agent as a standalone or harness-powered ZIP archive, manage live Dashboard approvals and real-time chat, or opt out of Reflex Cache engram retention under SOC 2 / HIPAA / ZDR policies.",
+        bullets: [
+          "ZIP with Ephemeral Harness: GET /api/agents/<AGENT_ID>/download?mode=with-harness&lang=ts (or lang=py)",
+          "Standalone Zero-Harness ZIP: GET /api/agents/<AGENT_ID>/download?mode=standalone&lang=ts (or lang=py)",
+          "JSON Bundle Preview: GET /api/agents/<AGENT_ID>/download?mode=with-harness&lang=ts&format=preview",
+          "Engram Opt-Out & PII Lock: POST /api/dashboard/state with action='update_routing', reflexCacheEnabled=false, piiRedactionEnabled=true",
+        ],
+        callout: {
+          tone: "info",
+          title: "Full Markdown Reference in Repository",
+          body: "The complete unabridged Command Book with all 16 copy-paste JSON-RPC 2.0 tool payloads is also checked into the repository root as COMMANDS_README_BOOK.md.",
+        },
+      },
+    ],
+    codeTitle: "Antigravity MCP Setup (~/.gemini/config/mcp_config.json)",
+    codeLang: "json",
+    code: `{
+  "mcpServers": {
+    "nexos-cloud": {
+      "serverUrl": "https://nexos-agents-1.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_NEXOS_API_KEY>"
+      }
+    }
+  }
+}`,
+    codeTabs: [
+      {
+        label: "Antigravity JSON",
+        lang: "json",
+        title: "~/.gemini/config/mcp_config.json",
+        code: `{
+  "mcpServers": {
+    "nexos-cloud": {
+      "serverUrl": "https://nexos-agents-1.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_NEXOS_API_KEY>"
+      }
+    }
+  }
+}`,
+      },
+      {
+        label: "Grok-Style TS SDK",
+        lang: "typescript",
+        title: "nexos_agent_v3.ts (@nexos/sdk v3.0)",
+        code: `import { defineAgent, defineSwarm, defineHiveMind, harness, tool, withApproval } from "@nexos/sdk";
+
+const refundTool = withApproval(
+  tool<{ invoiceId: string; cents: number }, { refunded: boolean }>({
+    name: "issue_refund",
+    description: "Refund duplicate Stripe charge in integer cents",
+    actionType: "refund",
+    execute: async () => ({ refunded: true }),
+  }),
+  { riskLevel: "high", estimatedCostUsd: 1450 }
+);
+
+const finops = defineAgent({
+  name: "FinOps Ledger Guard",
+  role: "finance_auditor",
+  instructions: "Enforce Decimal/integer-cent invariants and sorted locks.",
+  tools: [refundTool],
+  harness: harness({
+    trainingPacks: ["pack_fintech_sox"],
+    publicApis: ["finance_macro", "osv_security"],
+    reflexCache: true,
+    obstaclePredictor: true,
+    maxToolSlice: 3,
+  }),
+  apiKey: process.env.NEXOS_API_KEY,
+});
+
+const out = await finops.run("Audit invoice inv_42 and refund duplicate $1,450 charge");
+const zipFiles = finops.exportCode({ includeHarness: true });
+const hive = defineHiveMind({ name: "CTO Hive", queenType: "adaptive", consensus: "quadratic", workers: [finops] });
+console.log(out.routedModel, Object.keys(zipFiles), hive.convene(["Sorted Lock + Decimal", "Float64 Retry"]).winner);`,
+      },
+      {
+        label: "Grok-Style Python SDK",
+        lang: "python",
+        title: "nexos_agent_v3.py (nexos_sdk v3.0 — stdlib only)",
+        code: `import os
+from nexos_sdk import define_agent, define_hive_mind, harness, tool, with_approval
+
+@tool(name="issue_refund", description="Refund duplicate Stripe charge", action_type="refund")
+def _refund(payload, ctx):
+    return {"refunded": True, "cents": payload["cents"]}
+
+finops = define_agent(
+    name="FinOps Ledger Guard",
+    role="finance_auditor",
+    instructions="Enforce Decimal precision, sorted locking, and human approval for refunds.",
+    tools=[with_approval(_refund, risk_level="high", estimated_cost_usd=1450.0)],
+    harness_config=harness(
+        training_packs=["pack_fintech_sox"],
+        public_apis=["finance_macro", "osv_security"],
+        reflex_cache=True,
+        obstacle_predictor=True,
+    ),
+    api_key=os.environ.get("NEXOS_API_KEY", ""),
+)
+
+res = finops.run("Audit invoice inv_42 and refund duplicate $1,450 charge")
+bundle = finops.export_code(include_harness=True)
+hive = define_hive_mind(name="CTO Hive", queen_type="adaptive", consensus="quadratic", workers=[finops])
+print(res["routed_model"], list(bundle.keys()), hive.convene(["Sorted Lock + Decimal", "Float64 Retry"])["winner"])`,
+      },
+      {
+        label: "MCP JSON-RPC curl",
+        lang: "bash",
+        title: "Invoke Live Cloud MCP Tools (POST /api/mcp)",
+        code: `export NEXOS_MCP_URL="https://nexos-agents-1.vercel.app/api/mcp"
+export NEXOS_API_KEY="<YOUR_NEXOS_API_KEY>"
+
+# 1. Solve & de-risk with Neural Mesh Engrams + ObstaclePredictor
+curl -sS -X POST "$NEXOS_MCP_URL" \\
+  -H "Content-Type: application/json" -H "Authorization: Bearer $NEXOS_API_KEY" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nexos_neural_mesh_solve","arguments":{"problem":"Prevent AB-BA deadlock in concurrent ledger transfers"}}}'
+
+# 2. Spawn & auto-train a live Swarm/Hive-Mind on the Dashboard
+curl -sS -X POST "$NEXOS_MCP_URL" \\
+  -H "Content-Type: application/json" -H "Authorization: Bearer $NEXOS_API_KEY" \\
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nexos_create_agent_realtime","arguments":{"name":"Security Hive","goal":"Audit PRs and OSV CVEs","architecture":"hive-mind","topology":"hierarchical-mesh","roles":["security","backend"]}}}'
+
+# 3. Queue a Human-in-the-Loop Dashboard approval
+curl -sS -X POST "$NEXOS_MCP_URL" \\
+  -H "Content-Type: application/json" -H "Authorization: Bearer $NEXOS_API_KEY" \\
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nexos_request_approval","arguments":{"title":"Deploy v2.4","action_type":"deploy","risk_level":"critical","summary":"400/400 evals green"}}}'`,
+      },
+      {
+        label: "Neural Mesh & ZIP Export",
+        lang: "bash",
+        title: "1,541 Neural Mesh CLI Commands + Dashboard ZIP Export URLs",
+        code: `# Rust Neural Mesh System 1 binaries (src/bin/*)
+cargo run --release --bin b1_exec
+cargo run --release --bin brain_export
+cargo run --release --bin codemem
+cargo run --release --bin f2_parallel
+
+# Python outside-src orchestrators & Hebbwise daemon
+python hebbwise_stream_daemon.py
+python ephemeral_harness.py
+python cognitive_solver.py
+
+# Live public API connectors (8 connectors)
+curl -sS "https://nexos-agents-1.vercel.app/api/neural-mesh/public-data?apiId=osv_security&q=next"
+
+# Download Agent ZIP bundles (With Ephemeral Harness vs. Standalone Zero-Harness)
+curl -sS -b cookies.txt -o agent-harness.zip \\
+  "https://nexos-agents-1.vercel.app/api/agents/<AGENT_ID>/download?mode=with-harness&lang=ts"
+curl -sS -b cookies.txt -o agent-standalone.zip \\
+  "https://nexos-agents-1.vercel.app/api/agents/<AGENT_ID>/download?mode=standalone&lang=py"`,
+      },
+    ],
+    related: [
+      { label: "Cloud MCP & Editor Integrations", href: "/docs/cloud-mcp" },
+      { label: "Decentralized CRDT Swarms", href: "/docs/swarms" },
+      { label: "Queen-Worker Hive-Minds", href: "/docs/hive-mind" },
+      { label: "Dynamic Per-Turn LLM Routing", href: "/docs/dynamic-routing" },
     ],
   },
 

@@ -249,6 +249,13 @@ export default function SignupPage() {
               : "Create Account & Choose Plan"}{" "}
             <ArrowRight className="w-4 h-4" />
           </button>
+          <p className="text-center font-mono text-[12px] text-[#cce9ff]/65 leading-relaxed">
+            By creating a workspace you agree to our{" "}
+            <Link href="/legal" className="text-[#7fc8ff] hover:underline">
+              Terms, Privacy &amp; Neural Mesh Solution Storage Policy
+            </Link>
+            .
+          </p>
         </form>
 
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[12.5px] text-[#cce9ff]/70">

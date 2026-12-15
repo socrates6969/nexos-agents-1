@@ -2,9 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowRight, ArrowUpRight, CheckCircle2 } from "lucide-react";
 
 export function Footer() {
+  const pathname = usePathname();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -55,6 +57,10 @@ export function Footer() {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
   }, []);
+
+  if (pathname?.startsWith("/dashboard")) {
+    return null;
+  }
 
   return (
     <footer ref={footerRef} className="bg-[#030710] text-[#cce9ff] border-t border-white/10">
@@ -156,6 +162,7 @@ export function Footer() {
             <li><Link href="/pricing#calculator" className="hover:text-white">ROI Calculator</Link></li>
             <li><Link href="/login" className="hover:text-white">Sign In</Link></li>
             <li><Link href="/signup" className="hover:text-white">Create Workspace</Link></li>
+            <li><Link href="/legal" className="hover:text-white text-[#7fc8ff]">Legal &amp; Data Policy</Link></li>
             <li>
               <a
                 href="https://github.com/socrates6969/nexos-agents-1"
