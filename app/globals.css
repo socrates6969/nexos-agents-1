@@ -343,38 +343,40 @@ body {
   --dash-shadow: 0 8px 24px rgba(11, 19, 36, 0.06);
 }
 
-.dash-card {
-  background-color: var(--dash-surface);
-  border: 1px solid var(--dash-border);
-  border-radius: 16px;
-  box-shadow: var(--dash-shadow);
-  transition: border-color 180ms ease, background-color 180ms ease;
-}
+@layer components {
+  .dash-card {
+    background-color: var(--dash-surface);
+    border: 1px solid var(--dash-border);
+    border-radius: 16px;
+    box-shadow: var(--dash-shadow);
+    transition: border-color 180ms ease, background-color 180ms ease;
+  }
 
-.dash-card-muted {
-  background-color: var(--dash-surface-2);
-  border: 1px solid var(--dash-border);
-  border-radius: 12px;
-}
+  .dash-card-muted {
+    background-color: var(--dash-surface-2);
+    border: 1px solid var(--dash-border);
+    border-radius: 12px;
+  }
 
-.dash-input {
-  width: 100%;
-  background-color: var(--dash-input-bg);
-  border: 1px solid var(--dash-border);
-  color: var(--dash-text);
-  border-radius: 10px;
-  padding: 0.625rem 0.875rem;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
-}
-.dash-input::placeholder {
-  color: var(--dash-text-subtle);
-}
-.dash-input:focus {
-  outline: none;
-  border-color: var(--dash-accent);
-  box-shadow: 0 0 0 3px var(--dash-accent-bg);
+  .dash-input {
+    width: 100%;
+    background-color: var(--dash-input-bg);
+    border: 1px solid var(--dash-border);
+    color: var(--dash-text);
+    border-radius: 10px;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .dash-input::placeholder {
+    color: var(--dash-text-subtle);
+  }
+  .dash-input:focus {
+    outline: none;
+    border-color: var(--dash-accent);
+    box-shadow: 0 0 0 3px var(--dash-accent-bg);
+  }
 }
 
 .dash-btn-primary {

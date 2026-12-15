@@ -685,17 +685,49 @@ export interface ConnectedLlmProvider {
 
 export type PublicConnectedLlmProvider = Omit<ConnectedLlmProvider, "apiKey">;
 
+export interface RoutedModelOption {
+  providerId: LlmProviderId;
+  providerName: string;
+  providerShortName: string;
+  modelId: string;
+  modelLabel: string;
+  inputPer1M: number;
+  outputPer1M: number;
+  blendedPer1M: number;
+}
+
+export interface ProviderRoutingTierSlot {
+  tier: "easy" | "medium" | "hard";
+  tierLabel: string;
+  useCase: string;
+  model: RoutedModelOption;
+}
+
+export interface ConnectedLlmRoutingPlan {
+  connectedProviderCount: number;
+  connectedProviderIds: LlmProviderId[];
+  connectedProviderNames: string[];
+  allAvailableModels: RoutedModelOption[];
+  tiers: ProviderRoutingTierSlot[];
+  estimatedSavingsPct: number;
+  advisoryLevel: "none" | "single" | "multi";
+  advisoryTitle: string;
+  advisoryText: string;
+}
+
 // ============================================================================
-// Live MCP Swarm / Agent Run Sessions (Real-Time Activity, Cost & Steering)
+// Live MCP & Web Swarm / Agent Run Sessions (Real-Time Status, Work & History)
 // ============================================================================
 export interface SwarmWorkerState {
   id: string;
   name: string;
   role: string;
+  isLeader?: boolean;
   model: string;
   provider: LlmProviderId | "nexos-mesh";
-  status: "working" | "waiting" | "paused" | "completed" | "blocked";
+  status: "idle" | "working" | "waiting" | "paused" | "completed" | "blocked";
   currentTask: string;
+  workOutput?: string;
   promptTokens: number;
   completionTokens: number;
   costUsd: number;
@@ -708,6 +740,7 @@ export interface SwarmRunStep {
   workerName: string;
   action: string;
   detail: string;
+  workSnippet?: string;
   model: string;
   promptTokens: number;
   completionTokens: number;
@@ -715,6 +748,27 @@ export interface SwarmRunStep {
   savedUsd: number;
   engramHit: boolean;
   timestamp: string;
+}
+
+export interface SwarmWorkArtifact {
+  id: string;
+  title: string;
+  workerName: string;
+  kind: "report" | "code" | "diff" | "checklist";
+  filePath?: string;
+  content: string;
+  model: string;
+  createdAt: string;
+}
+
+export interface RepoSnapshotMeta {
+  fullName: string;
+  repoUrl: string;
+  branch: string;
+  language?: string;
+  fileCount: number;
+  inspectedFiles: string[];
+  summary: string;
 }
 
 export interface SwarmRunRecord {
@@ -726,10 +780,14 @@ export interface SwarmRunRecord {
   agentId?: string;
   agentName: string;
   commandSlug: string;
-  status: "running" | "paused" | "completed" | "awaiting_approval";
+  status: "idle" | "running" | "paused" | "completed" | "awaiting_approval";
   connectedProvider?: LlmProviderId | "nexos-mesh";
+  repoUrl?: string;
+  repoSnapshot?: RepoSnapshotMeta;
+  routingModelsUsed?: string[];
   startedAt: string;
   updatedAt: string;
+  completedAt?: string;
   totalPromptTokens: number;
   totalCompletionTokens: number;
   totalCostUsd: number;
@@ -737,6 +795,8 @@ export interface SwarmRunRecord {
   totalSavedUsd: number;
   workers: SwarmWorkerState[];
   steps: SwarmRunStep[];
+  artifacts?: SwarmWorkArtifact[];
+  completionSummary?: string[];
   unreadSteeringCount?: number;
 }
 

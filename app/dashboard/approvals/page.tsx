@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  Crown,
   Database,
   DollarSign,
   GitMerge,
@@ -30,6 +31,7 @@ import {
   Sparkles,
   Terminal,
   User,
+  Users,
   X,
   XCircle,
   Zap,
@@ -235,6 +237,13 @@ function swarmStatusStyle(status: SwarmRunRecord["status"]): {
         border: "var(--dash-amber)",
         label: "Paused",
       };
+    case "idle":
+      return {
+        bg: "var(--dash-surface-2)",
+        fg: "var(--dash-text-muted)",
+        border: "var(--dash-border-strong)",
+        label: "Idle",
+      };
     case "completed":
     default:
       return {
@@ -282,12 +291,14 @@ export default function ApprovalsAndChatPage() {
 
   // Chat state
   const [selectedChannel, setSelectedChannel] = useState<string>("neural-mesh");
+  const [steerTarget, setSteerTarget] = useState<string>("all");
   const [preferredProvider, setPreferredProvider] = useState<string>("auto");
   const [showAllChannels, setShowAllChannels] = useState<boolean>(false);
   const [chatInput, setChatInput] = useState<string>("");
   const [sendingChat, setSendingChat] = useState<boolean>(false);
   const [lastQueuedFeedback, setLastQueuedFeedback] = useState<{
     channelName: string;
+    targetLabel?: string;
     routedModel?: string;
     savingsPct?: number;
     engramHit?: boolean;
@@ -345,7 +356,8 @@ export default function ApprovalsAndChatPage() {
       running: 0,
       awaiting_approval: 1,
       paused: 2,
-      completed: 3,
+      idle: 3,
+      completed: 4,
     };
     return [...data.swarmRuns].sort((a, b) => rank[a.status] - rank[b.status]);
   }, [data.swarmRuns]);
@@ -358,6 +370,162 @@ export default function ApprovalsAndChatPage() {
   const activeSwarmRun: SwarmRunRecord | null = useMemo(() => {
     return data.swarmRuns.find((r) => r.id === selectedChannel) || null;
   }, [data.swarmRuns, selectedChannel]);
+
+  const steerTargetOptions = useMemo(() => {
+    if (!activeSwarmRun) {
+      return {
+        defaultValue: "all",
+        primaryOptions: [] as { value: string; label: string }[],
+        workerOptions: [] as { value: string; label: string }[],
+      };
+    }
+
+    const workers = activeSwarmRun.workers || [];
+    const leaderWorker = workers.find((w) => w.isLeader);
+
+    if (activeSwarmRun.architecture === "hive-mind") {
+      const nonLeaderWorkers = leaderWorker
+        ? workers.filter((w) => w.id !== leaderWorker.id)
+        : workers;
+      return {
+        defaultValue: "leader",
+        primaryOptions: [
+          {
+            value: "leader",
+            label: leaderWorker
+              ? `Hive-Mind Leader (Queen) — ${leaderWorker.name}`
+              : "Hive-Mind Leader (Queen)",
+          },
+          {
+            value: "all",
+            label: `Entire Hive-Mind (${workers.length.toLocaleString("en-US")} ${
+              workers.length === 1 ? "agent" : "agents"
+            })`,
+          },
+        ],
+        workerOptions: nonLeaderWorkers.map((w) => ({
+          value: `worker:${w.id}`,
+          label: `${w.name} (${w.role} · ${w.status})`,
+        })),
+      };
+    }
+
+    if (activeSwarmRun.architecture === "deep-agent" && workers.length <= 1) {
+      const singleWorker = workers[0];
+      const directValue = singleWorker ? `worker:${singleWorker.id}` : "all";
+      return {
+        defaultValue: directValue,
+        primaryOptions: [
+          {
+            value: directValue,
+            label: singleWorker
+              ? `${singleWorker.name} (Direct Agent · ${singleWorker.status})`
+              : `${activeSwarmRun.agentName} (Direct Agent)`,
+          },
+        ],
+        workerOptions: [],
+      };
+    }
+
+    if (activeSwarmRun.architecture === "deep-agent") {
+      return {
+        defaultValue: "all",
+        primaryOptions: [
+          {
+            value: "all",
+            label: `${activeSwarmRun.agentName} (Direct Agent · ${workers.length.toLocaleString("en-US")} units)`,
+          },
+        ],
+        workerOptions: workers.map((w) => ({
+          value: `worker:${w.id}`,
+          label: `${w.name} (${w.role} · ${w.status})`,
+        })),
+      };
+    }
+
+    // Swarm or multi-node Nexos Graph
+    return {
+      defaultValue: "all",
+      primaryOptions: [
+        {
+          value: "all",
+          label: `Entire Swarm (${workers.length.toLocaleString("en-US")} ${
+            workers.length === 1 ? "worker" : "workers"
+          })`,
+        },
+      ],
+      workerOptions: workers.map((w) => ({
+        value: `worker:${w.id}`,
+        label: `${w.name} (${w.role} · ${w.status})`,
+      })),
+    };
+  }, [activeSwarmRun]);
+
+  useEffect(() => {
+    if (!activeSwarmRun) return;
+    const validValues = new Set([
+      ...steerTargetOptions.primaryOptions.map((o) => o.value),
+      ...steerTargetOptions.workerOptions.map((o) => o.value),
+    ]);
+    if (!validValues.has(steerTarget)) {
+      setSteerTarget(steerTargetOptions.defaultValue);
+    }
+  }, [activeSwarmRun, steerTargetOptions, steerTarget]);
+
+  // Reset to architecture default whenever switching to a different live run
+  useEffect(() => {
+    if (!activeSwarmRun) return;
+    setSteerTarget(steerTargetOptions.defaultValue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSwarmRun?.id]);
+
+  const resolvedSteerTarget = useMemo(() => {
+    if (!activeSwarmRun) {
+      return {
+        targetScope: "all" as "all" | "leader" | "worker",
+        targetWorkerId: undefined as string | undefined,
+        displayLabel: "",
+      };
+    }
+    const workers = activeSwarmRun.workers || [];
+    const leaderWorker = workers.find((w) => w.isLeader);
+
+    if (steerTarget === "leader" && activeSwarmRun.architecture === "hive-mind") {
+      return {
+        targetScope: "leader" as const,
+        targetWorkerId: leaderWorker?.id,
+        displayLabel: leaderWorker
+          ? `Hive-Mind Leader (Queen) — ${leaderWorker.name}`
+          : "Hive-Mind Leader (Queen)",
+      };
+    }
+
+    if (steerTarget.startsWith("worker:")) {
+      const wid = steerTarget.slice("worker:".length);
+      const matched = workers.find((w) => w.id === wid);
+      if (matched) {
+        return {
+          targetScope: "worker" as const,
+          targetWorkerId: matched.id,
+          displayLabel:
+            activeSwarmRun.architecture === "deep-agent" && workers.length <= 1
+              ? `${matched.name} (Direct Agent)`
+              : matched.name,
+        };
+      }
+    }
+
+    return {
+      targetScope: "all" as const,
+      targetWorkerId: undefined,
+      displayLabel:
+        activeSwarmRun.architecture === "hive-mind"
+          ? "Entire Hive-Mind"
+          : activeSwarmRun.architecture === "deep-agent"
+          ? `${activeSwarmRun.agentName} (Direct Agent)`
+          : "Entire Swarm",
+    };
+  }, [activeSwarmRun, steerTarget]);
 
   const enabledLlmProviders: PublicConnectedLlmProvider[] = useMemo(
     () => data.llmProviders.filter((p) => p.enabled),
@@ -534,7 +702,9 @@ export default function ApprovalsAndChatPage() {
       const res = await postAction<SteerSwarmResponse>("steer_swarm_run", {
         runId: activeSwarmRun.id,
         message: content,
-        ...providerPayload,
+        targetScope: resolvedSteerTarget.targetScope,
+        targetWorkerId: resolvedSteerTarget.targetWorkerId,
+        preferredProvider: selectedProviderObj?.id,
       });
       setSendingChat(false);
       if (res.ok) {
@@ -542,6 +712,7 @@ export default function ApprovalsAndChatPage() {
         const latestReply = res.data?.messages?.slice(-1)[0];
         setLastQueuedFeedback({
           channelName: activeSwarmRun.agentName,
+          targetLabel: resolvedSteerTarget.displayLabel,
           routedModel: latestReply?.routedModel,
           savingsPct: latestReply?.tokensSavedPct,
           engramHit: !res.data?.usedLiveLlm && latestReply?.costUsd === 0,
@@ -555,7 +726,7 @@ export default function ApprovalsAndChatPage() {
           }),
         });
         showToast(
-          `Steered live swarm "${activeSwarmRun.agentName}" (${activeSwarmRun.originEditor}) via nexos_swarm_communicate.`
+          `Sent instruction to ${resolvedSteerTarget.displayLabel} in "${activeSwarmRun.agentName}" (${activeSwarmRun.originEditor}).`
         );
       }
       return;
@@ -1563,7 +1734,7 @@ export default function ApprovalsAndChatPage() {
               <div className="space-y-1.5">
                 <div className="font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle">
                   {activeSwarmRun
-                    ? `Live Swarm Steering (click to steer ${activeSwarmRun.agentName})`
+                    ? `Live Steering (click to instruct ${resolvedSteerTarget.displayLabel})`
                     : `Quick Actions (click to send to ${activeChannelObj.name})`}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -1782,9 +1953,12 @@ export default function ApprovalsAndChatPage() {
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   {lastQueuedFeedback.isSwarmRun ? (
                     <span>
-                      Steered live swarm in{" "}
-                      <strong>{lastQueuedFeedback.originEditor || "MCP Editor"}</strong> via{" "}
-                      <strong>nexos_swarm_communicate</strong> ({lastQueuedFeedback.channelName})
+                      Instructed{" "}
+                      <strong>
+                        {lastQueuedFeedback.targetLabel || lastQueuedFeedback.channelName}
+                      </strong>{" "}
+                      in <strong>{lastQueuedFeedback.originEditor || "MCP Editor"}</strong> via{" "}
+                      <strong>nexos_swarm_communicate</strong>
                     </span>
                   ) : (
                     <span>
@@ -1838,54 +2012,155 @@ export default function ApprovalsAndChatPage() {
                 </div>
               ) : (
                 <>
-                  {/* Connected BYOK LLM Provider Selector */}
+                  {/* Target Instruction Scope (for Live Runs) + Connected BYOK LLM Provider Selector */}
                   <div
-                    className="rounded-xl px-3 py-2 border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    className="rounded-xl px-3 py-2.5 border space-y-2"
                     style={{
                       backgroundColor: "var(--dash-surface-2)",
                       borderColor: "var(--dash-border)",
                     }}
                   >
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <label
-                        htmlFor="chat-llm-provider"
-                        className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider dash-text-subtle shrink-0"
-                      >
-                        <KeyRound className="w-3.5 h-3.5" style={{ color: "var(--dash-accent)" }} />
-                        <span>LLM Provider:</span>
-                      </label>
-                      <select
-                        id="chat-llm-provider"
-                        value={preferredProvider}
-                        onChange={(e) => setPreferredProvider(e.target.value)}
-                        className="dash-input py-1 text-[12px] cursor-pointer max-w-[280px]"
-                      >
-                        <option value="auto">Auto (Neural Mesh Routed)</option>
-                        {enabledLlmProviders.map((prov) => (
-                          <option key={prov.id} value={prov.id}>
-                            {prov.label} ({prov.defaultModel})
-                            {prov.verified ? " · Verified" : ""}
-                          </option>
-                        ))}
-                      </select>
+                    <div
+                      className={`grid grid-cols-1 ${
+                        activeSwarmRun ? "sm:grid-cols-2" : ""
+                      } gap-2.5 items-end`}
+                    >
+                      {activeSwarmRun && (
+                        <div className="space-y-1 min-w-0">
+                          <label
+                            htmlFor="chat-steer-target"
+                            className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle"
+                          >
+                            {resolvedSteerTarget.targetScope === "leader" ? (
+                              <Crown className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--dash-purple)" }} />
+                            ) : resolvedSteerTarget.targetScope === "worker" ? (
+                              <Bot className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--dash-green)" }} />
+                            ) : (
+                              <Users className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--dash-accent)" }} />
+                            )}
+                            <span>Send instruction to:</span>
+                          </label>
+                          <select
+                            id="chat-steer-target"
+                            value={steerTarget}
+                            onChange={(e) => setSteerTarget(e.target.value)}
+                            className="dash-input py-1.5 text-[12px] cursor-pointer w-full"
+                          >
+                            {steerTargetOptions.primaryOptions.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                            {steerTargetOptions.workerOptions.length > 0 && (
+                              <optgroup label="Individual Workers">
+                                {steerTargetOptions.workerOptions.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                        </div>
+                      )}
+
+                      <div className={activeSwarmRun ? "space-y-1 min-w-0" : "flex items-center justify-between gap-2 min-w-0"}>
+                        {activeSwarmRun ? (
+                          <>
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor="chat-llm-provider"
+                                className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle"
+                              >
+                                <KeyRound className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--dash-accent)" }} />
+                                <span>LLM Provider:</span>
+                              </label>
+                              {data.routingPlan.connectedProviderCount >= 2 && (
+                                <Link
+                                  href="/dashboard/setup#llm-providers"
+                                  className="font-mono text-[10.5px] hover:underline shrink-0 dash-text-subtle"
+                                >
+                                  {data.routingPlan.connectedProviderCount.toLocaleString("en-US")} APIs →
+                                </Link>
+                              )}
+                            </div>
+                            <select
+                              id="chat-llm-provider"
+                              value={preferredProvider}
+                              onChange={(e) => setPreferredProvider(e.target.value)}
+                              className="dash-input py-1.5 text-[12px] cursor-pointer w-full"
+                            >
+                              <option value="auto">Auto (Connected Providers)</option>
+                              {enabledLlmProviders.map((prov) => (
+                                <option key={prov.id} value={prov.id}>
+                                  {prov.label} ({prov.defaultModel})
+                                  {prov.verified ? " · Verified" : ""}
+                                </option>
+                              ))}
+                            </select>
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                              <label
+                                htmlFor="chat-llm-provider"
+                                className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider dash-text-subtle shrink-0"
+                              >
+                                <KeyRound className="w-3.5 h-3.5" style={{ color: "var(--dash-accent)" }} />
+                                <span>LLM Provider:</span>
+                              </label>
+                              <select
+                                id="chat-llm-provider"
+                                value={preferredProvider}
+                                onChange={(e) => setPreferredProvider(e.target.value)}
+                                className="dash-input py-1 text-[12px] cursor-pointer min-w-0 flex-1 max-w-[280px]"
+                              >
+                                <option value="auto">Auto (Connected Providers)</option>
+                                {enabledLlmProviders.map((prov) => (
+                                  <option key={prov.id} value={prov.id}>
+                                    {prov.label} ({prov.defaultModel})
+                                    {prov.verified ? " · Verified" : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            {data.routingPlan.connectedProviderCount >= 2 && (
+                              <Link
+                                href="/dashboard/setup#llm-providers"
+                                className="font-mono text-[11px] hover:underline shrink-0 dash-text-subtle"
+                              >
+                                {data.routingPlan.connectedProviderCount.toLocaleString("en-US")} APIs linked →
+                              </Link>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
 
-                    {enabledLlmProviders.length === 0 ? (
-                      <Link
-                        href="/dashboard/setup#llm-providers"
-                        className="font-mono text-[11.5px] font-medium hover:underline shrink-0"
-                        style={{ color: "var(--dash-accent)" }}
+                    {data.routingPlan.connectedProviderCount < 2 && (
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-[11.5px]"
+                        style={{ borderColor: "var(--dash-border)" }}
                       >
-                        Link your Gemini, Claude, or Codex API key →
-                      </Link>
-                    ) : (
-                      <Link
-                        href="/dashboard/setup#llm-providers"
-                        className="font-mono text-[11px] hover:underline shrink-0 dash-text-subtle"
-                      >
-                        {enabledLlmProviders.length.toLocaleString("en-US")} BYOK API
-                        {enabledLlmProviders.length === 1 ? "" : "s"} linked →
-                      </Link>
+                        <span className="inline-flex items-center gap-1.5 dash-text-muted min-w-0">
+                          <Sparkles
+                            className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: "var(--dash-amber)" }}
+                          />
+                          <span className="truncate">
+                            {data.routingPlan.connectedProviderCount === 0
+                              ? "Tip: Connect multiple LLM APIs (Gemini, Claude, OpenAI/Codex) for optimal dynamic routing."
+                              : "Tip: Connect multiple LLM APIs for optimal cost & quality routing across models."}
+                          </span>
+                        </span>
+                        <Link
+                          href="/dashboard/setup#llm-providers"
+                          className="font-mono text-[11px] font-semibold hover:underline shrink-0"
+                          style={{ color: "var(--dash-accent)" }}
+                        >
+                          Connect LLM APIs →
+                        </Link>
+                      </div>
                     )}
                   </div>
 
@@ -1903,7 +2178,7 @@ export default function ApprovalsAndChatPage() {
                       disabled={sendingChat}
                       placeholder={
                         activeSwarmRun
-                          ? `Steer live swarm "${activeSwarmRun.agentName}" in ${activeSwarmRun.originEditor}... (Enter to send)`
+                          ? `Instruct ${resolvedSteerTarget.displayLabel} in "${activeSwarmRun.agentName}"... (Enter to send)`
                           : `Message ${activeChannelObj.name}... (Enter to send, Shift+Enter for new line)`
                       }
                       className="dash-input resize-none text-[13.5px]"
@@ -1925,16 +2200,31 @@ export default function ApprovalsAndChatPage() {
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] dash-text-subtle">
                     <span>
-                      Channel:{" "}
-                      <strong style={{ color: "var(--dash-text)" }}>
-                        {activeChannelObj.name}
-                      </strong>
-                      {activeSwarmRun ? ` · ${activeSwarmRun.originEditor}` : ""}
+                      {activeSwarmRun ? (
+                        <>
+                          Target:{" "}
+                          <strong style={{ color: "var(--dash-text)" }}>
+                            {resolvedSteerTarget.displayLabel}
+                          </strong>{" "}
+                          · {activeSwarmRun.agentName} ({activeSwarmRun.originEditor})
+                        </>
+                      ) : (
+                        <>
+                          Channel:{" "}
+                          <strong style={{ color: "var(--dash-text)" }}>
+                            {activeChannelObj.name}
+                          </strong>
+                        </>
+                      )}
                     </span>
                     <span>
                       {selectedProviderObj
-                        ? `BYOK: ${selectedProviderObj.label} (${selectedProviderObj.defaultModel})`
-                        : "Auto-routed via Hebbwise + ObstaclePredictor"}
+                        ? `Provider: ${selectedProviderObj.label} (${selectedProviderObj.defaultModel})`
+                        : data.routingPlan.connectedProviderCount > 0
+                        ? `Auto (${data.routingPlan.connectedProviderCount.toLocaleString("en-US")} connected provider${
+                            data.routingPlan.connectedProviderCount === 1 ? "" : "s"
+                          })`
+                        : "Auto (Connected Providers · link APIs in Setup)"}
                     </span>
                   </div>
                 </>

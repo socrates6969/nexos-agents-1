@@ -8,6 +8,7 @@ import {
   resolveTierSpec,
   type AgentChatMessage,
   type ApprovalRequest,
+  type ConnectedLlmRoutingPlan,
   type ConsensusProtocol,
   type CustomCapabilitySpec,
   type CustomTrainingDataset,
@@ -22,6 +23,7 @@ import {
   type WorkspaceApiKey,
   type WorkspaceMember,
 } from "@/lib/platform-types";
+import { computeConnectedLlmRoutingPlan } from "@/lib/llm-provider-client";
 
 export interface DashboardAgent {
   id: string;
@@ -104,6 +106,7 @@ export interface DashboardStateData {
   permissionTiers: RolePermissionSpec[];
   customCapabilities: CustomCapabilitySpec[];
   llmProviders: PublicConnectedLlmProvider[];
+  routingPlan: ConnectedLlmRoutingPlan;
   swarmRuns: SwarmRunRecord[];
   approvals: ApprovalRequest[];
   messages: AgentChatMessage[];
@@ -148,6 +151,7 @@ const EMPTY_STATE: DashboardStateData = {
   permissionTiers: cloneDefaultPermissionTiers(),
   customCapabilities: DEFAULT_CUSTOM_CAPABILITIES,
   llmProviders: [],
+  routingPlan: computeConnectedLlmRoutingPlan([]),
   swarmRuns: [],
   approvals: [],
   messages: [],
@@ -315,6 +319,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
             ? json.customCapabilities
             : DEFAULT_CUSTOM_CAPABILITIES,
           llmProviders: Array.isArray(json.llmProviders) ? json.llmProviders : [],
+          routingPlan:
+            json.routingPlan || computeConnectedLlmRoutingPlan(Array.isArray(json.llmProviders) ? json.llmProviders : []),
           swarmRuns: Array.isArray(json.swarmRuns) ? json.swarmRuns : [],
           approvals: json.approvals || [],
           messages: json.messages || [],
@@ -380,6 +386,9 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           permissionTiers: json.permissionTiers ?? prev.permissionTiers,
           customCapabilities: json.customCapabilities ?? prev.customCapabilities,
           llmProviders: json.llmProviders ?? prev.llmProviders,
+          routingPlan:
+            json.routingPlan ??
+            (json.llmProviders ? computeConnectedLlmRoutingPlan(json.llmProviders) : prev.routingPlan),
           swarmRuns: json.swarmRuns ?? prev.swarmRuns,
           approvals: json.approvals ?? prev.approvals,
           messages: json.messages ?? prev.messages,

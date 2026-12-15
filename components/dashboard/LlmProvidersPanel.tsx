@@ -46,6 +46,7 @@ export function LlmProvidersPanel({ compact = false }: { compact?: boolean }) {
   }, [data.llmProviders]);
 
   const connectedCount = data.llmProviders.filter((p) => p.enabled).length;
+  const routingPlan = data.routingPlan;
 
   const openEditor = (spec: LlmProviderCatalogSpec) => {
     const existing = connectedMap.get(spec.id);
@@ -158,9 +159,10 @@ export function LlmProvidersPanel({ compact = false }: { compact?: boolean }) {
             Connect Your LLM APIs (Gemini, Claude, OpenAI / Codex, Grok &amp; More)
           </h2>
           <p className="text-[13.5px] dash-text-muted max-w-3xl leading-relaxed">
-            Link the API keys for the models you want your Nexos Swarms, Hive-Minds, and live Dashboard chat to run on.
-            Neural Mesh automatically routes easy turns to fast models, recalls verified past solutions at $0, and meters
-            exact token costs in real time. Keys are stored server-side and never exposed to MCP clients.
+            <strong>Connect as many LLM API keys as possible.</strong> Giving Nexos access to multiple providers (for
+            example Gemini + Claude + OpenAI/Codex or DeepSeek) unlocks more models for dynamic routing so easy turns
+            use ultra-low-cost models while flagship models run only when needed. If you link 1 provider, routing stays
+            strictly inside that provider&apos;s models.
           </p>
         </div>
 
@@ -175,6 +177,83 @@ export function LlmProvidersPanel({ compact = false }: { compact?: boolean }) {
           <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: "var(--dash-green)" }} />
           <span>Masked server-side BYOK storage</span>
         </div>
+      </div>
+
+      {/* Strict Connected-Provider-Only Live LLM Routing Showcase */}
+      <div
+        className="rounded-xl p-4 border space-y-3"
+        style={{
+          backgroundColor:
+            routingPlan.advisoryLevel === "multi"
+              ? "var(--dash-green-bg)"
+              : routingPlan.advisoryLevel === "single"
+              ? "var(--dash-accent-bg)"
+              : "var(--dash-amber-bg)",
+          borderColor:
+            routingPlan.advisoryLevel === "multi"
+              ? "var(--dash-green)"
+              : routingPlan.advisoryLevel === "single"
+              ? "var(--dash-accent)"
+              : "var(--dash-amber)",
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles
+              className="w-4 h-4 shrink-0"
+              style={{
+                color:
+                  routingPlan.advisoryLevel === "multi"
+                    ? "var(--dash-green)"
+                    : routingPlan.advisoryLevel === "single"
+                    ? "var(--dash-accent)"
+                    : "var(--dash-amber)",
+              }}
+            />
+            <span className="font-mono text-[12.5px] font-semibold">{routingPlan.advisoryTitle}</span>
+          </div>
+          {routingPlan.connectedProviderCount > 0 && (
+            <span
+              className="px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
+              style={{
+                backgroundColor: "var(--dash-surface)",
+                color: "var(--dash-text)",
+              }}
+            >
+              Est. -{routingPlan.estimatedSavingsPct}% token spend · {routingPlan.allAvailableModels.length} active models
+            </span>
+          )}
+        </div>
+
+        <p className="text-[12.5px] leading-relaxed" style={{ color: "var(--dash-text)" }}>
+          {routingPlan.advisoryText}
+        </p>
+
+        {routingPlan.tiers.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+            {routingPlan.tiers.map((slot) => (
+              <div
+                key={slot.tier}
+                className="rounded-xl p-3 border"
+                style={{
+                  backgroundColor: "var(--dash-surface)",
+                  borderColor: "var(--dash-border)",
+                }}
+              >
+                <div className="font-mono text-[10.5px] uppercase tracking-wider dash-text-subtle">
+                  {slot.tierLabel}
+                </div>
+                <div className="mt-1 font-semibold text-[13.5px] truncate">{slot.model.modelId}</div>
+                <div className="mt-0.5 flex items-center justify-between text-[11.5px] font-mono dash-text-muted">
+                  <span>{slot.model.providerShortName}</span>
+                  <span>
+                    ${slot.model.inputPer1M}/${slot.model.outputPer1M} /1M
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Provider Cards Grid */}

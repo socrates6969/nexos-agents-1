@@ -1,7 +1,11 @@
 import {
   LLM_PROVIDER_CATALOG,
   type ConnectedLlmProvider,
+  type ConnectedLlmRoutingPlan,
   type LlmProviderId,
+  type PublicConnectedLlmProvider,
+  type ProviderRoutingTierSlot,
+  type RoutedModelOption,
 } from "./platform-types";
 
 export interface ProviderTestResult {
@@ -55,6 +59,148 @@ export function estimateProviderCostUsd(
   );
   const savedUsd = Number(Math.max(0, baselineFlagshipCostUsd - costUsd).toFixed(6));
   return { costUsd, baselineFlagshipCostUsd, savedUsd };
+}
+
+/**
+ * Strictly computes the active Dynamic LLM Routing cascade using ONLY the user's connected
+ * & enabled LLM provider APIs.
+ * - 0 connected providers -> returns empty routing plan + clear advisory to link APIs.
+ * - 1 connected provider  -> routes ONLY across that 1 provider's models + advises adding more.
+ * - 2+ connected providers -> pools ALL models across those connected providers for optimal
+ *   multi-model cost & quality routing.
+ */
+export function computeConnectedLlmRoutingPlan(
+  providers: (ConnectedLlmProvider | PublicConnectedLlmProvider)[]
+): ConnectedLlmRoutingPlan {
+  const activeProviders = (providers || []).filter((p) => p.enabled);
+  const connectedProviderIds = activeProviders.map((p) => p.id);
+  const connectedProviderNames = activeProviders.map((p) => {
+    const cat = LLM_PROVIDER_CATALOG.find((c) => c.id === p.id);
+    return cat?.shortName || p.label;
+  });
+
+  if (activeProviders.length === 0) {
+    return {
+      connectedProviderCount: 0,
+      connectedProviderIds: [],
+      connectedProviderNames: [],
+      allAvailableModels: [],
+      tiers: [],
+      estimatedSavingsPct: 0,
+      advisoryLevel: "none",
+      advisoryTitle: "Connect Your LLM APIs to Activate Live Routing",
+      advisoryText:
+        "Link at least 1 API key in Setup (Gemini, Claude, OpenAI/Codex, Grok, DeepSeek, OpenRouter, or Ollama). Connect as many LLM APIs as possible so Nexos can route easy tasks to ultra-cheap models and reserve flagship models only for hard steps.",
+    };
+  }
+
+  const allAvailableModels: RoutedModelOption[] = [];
+  for (const p of activeProviders) {
+    const spec = LLM_PROVIDER_CATALOG.find((c) => c.id === p.id);
+    if (!spec) continue;
+    for (const m of spec.models) {
+      const blended = Number((0.8 * m.inputPer1M + 0.2 * m.outputPer1M).toFixed(4));
+      allAvailableModels.push({
+        providerId: spec.id,
+        providerName: spec.name,
+        providerShortName: spec.shortName,
+        modelId: m.id,
+        modelLabel: m.label,
+        inputPer1M: m.inputPer1M,
+        outputPer1M: m.outputPer1M,
+        blendedPer1M: blended,
+      });
+    }
+  }
+
+  // Sort from lowest blended cost (fast/easy) to highest capability/cost (flagship/hard)
+  const sorted = [...allAvailableModels].sort((a, b) => a.blendedPer1M - b.blendedPer1M);
+  const easyModel = sorted[0];
+  const hardModel = sorted[sorted.length - 1];
+  const midIndex = Math.floor(sorted.length / 2);
+  const mediumModel = sorted[Math.min(sorted.length - 1, Math.max(0, midIndex))];
+
+  const tiers: ProviderRoutingTierSlot[] = sorted.length
+    ? [
+        {
+          tier: "easy",
+          tierLabel: "Easy · Fast Triage & File Scanning",
+          useCase: "Repo tree scanning, log triage, JSON extraction & routine status checks",
+          model: easyModel,
+        },
+        {
+          tier: "medium",
+          tierLabel: "Medium · Code Writing & Bug Fixing",
+          useCase: "Feature implementation, unit tests, refactoring & multi-file edits",
+          model: mediumModel,
+        },
+        {
+          tier: "hard",
+          tierLabel: "Hard · Deep Architecture & Security Audits",
+          useCase: "Queen planning, race-condition proofs, security reviews & consensus synthesis",
+          model: hardModel,
+        },
+      ]
+    : [];
+
+  // Calculate real blended savings vs running every turn on the connected flagship model
+  const blendedCascade =
+    0.55 * (easyModel?.blendedPer1M || 0) +
+    0.32 * (mediumModel?.blendedPer1M || 0) +
+    0.13 * (hardModel?.blendedPer1M || 0);
+  const flagshipCost = Math.max(hardModel?.blendedPer1M || 0, 0.01);
+  const rawSavings = hardModel && hardModel.blendedPer1M > 0 ? (1 - blendedCascade / flagshipCost) * 100 : 100;
+  const estimatedSavingsPct = Math.max(0, Math.min(96, Math.round(rawSavings)));
+
+  if (activeProviders.length === 1) {
+    const onlyName = connectedProviderNames[0];
+    return {
+      connectedProviderCount: 1,
+      connectedProviderIds,
+      connectedProviderNames,
+      allAvailableModels: sorted,
+      tiers,
+      estimatedSavingsPct,
+      advisoryLevel: "single",
+      advisoryTitle: `Routing Strictly Across ${onlyName} (${sorted.length} Models)`,
+      advisoryText: `Only ${onlyName} is connected right now, so Nexos routes exclusively across ${onlyName}'s models. Connect 1–2 more LLM APIs (such as Claude, Gemini, OpenAI/Codex, or DeepSeek) to unlock cross-provider routing and reduce token spend even further.`,
+    };
+  }
+
+  return {
+    connectedProviderCount: activeProviders.length,
+    connectedProviderIds,
+    connectedProviderNames,
+    allAvailableModels: sorted,
+    tiers,
+    estimatedSavingsPct,
+    advisoryLevel: "multi",
+    advisoryTitle: `Multi-LLM Routing Active Across ${activeProviders.length} Providers (${sorted.length} Models)`,
+    advisoryText: `Routing live across ${connectedProviderNames.join(", ")} — saving an estimated ${estimatedSavingsPct}% vs. running every step on your flagship model.`,
+  };
+}
+
+/**
+ * Picks a specific model & provider for a worker strictly from the user's connected providers.
+ */
+export function pickConnectedModelForTier(
+  providers: (ConnectedLlmProvider | PublicConnectedLlmProvider)[],
+  complexity: "easy" | "medium" | "hard"
+): { providerId: LlmProviderId | "nexos-mesh"; modelId: string; providerLabel: string } {
+  const plan = computeConnectedLlmRoutingPlan(providers);
+  const slot = plan.tiers.find((t) => t.tier === complexity) || plan.tiers[0];
+  if (!slot) {
+    return {
+      providerId: "nexos-mesh",
+      modelId: "neural-mesh-local-router",
+      providerLabel: "Neural Mesh (No External LLM Linked)",
+    };
+  }
+  return {
+    providerId: slot.model.providerId,
+    modelId: slot.model.modelId,
+    providerLabel: slot.model.providerShortName,
+  };
 }
 
 /**
@@ -220,6 +366,7 @@ export async function invokeConnectedLlm(
     prompt: string;
     systemPrompt: string;
     preferredProvider?: LlmProviderId;
+    explicitModel?: string;
     routedModelHint?: string;
     maxTokens?: number;
   }
@@ -228,8 +375,8 @@ export async function invokeConnectedLlm(
   if (!target) return null;
 
   const cleanBase = target.baseUrl.replace(/\/+$/, "");
-  const model = target.defaultModel;
-  const maxTokens = Math.min(800, Math.max(120, opts.maxTokens || 360));
+  const model = opts.explicitModel || target.defaultModel;
+  const maxTokens = Math.min(900, Math.max(140, opts.maxTokens || 420));
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9000);

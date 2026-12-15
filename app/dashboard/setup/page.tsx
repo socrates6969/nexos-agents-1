@@ -458,7 +458,7 @@ export default function DashboardSetupPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <section className="dash-card p-6 sm:p-7">
+      <section className="dash-card p-6 sm:p-7 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
@@ -487,8 +487,17 @@ export default function DashboardSetupPage() {
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold transition-opacity hover:opacity-90"
                 style={{
                   backgroundColor:
-                    connectedLlmCount > 0 ? "var(--dash-green-bg)" : "var(--dash-amber-bg)",
-                  color: connectedLlmCount > 0 ? "var(--dash-green)" : "var(--dash-amber)",
+                    connectedLlmCount >= 2
+                      ? "var(--dash-green-bg)"
+                      : connectedLlmCount === 1
+                      ? "var(--dash-accent-bg)"
+                      : "var(--dash-amber-bg)",
+                  color:
+                    connectedLlmCount >= 2
+                      ? "var(--dash-green)"
+                      : connectedLlmCount === 1
+                      ? "var(--dash-accent)"
+                      : "var(--dash-amber)",
                 }}
               >
                 <PlugZap className="w-3.5 h-3.5" />
@@ -502,171 +511,294 @@ export default function DashboardSetupPage() {
               Setup Nexos, Connect LLM APIs &amp; Editor MCP
             </h1>
             <p className="text-[14.5px] dash-text-muted leading-relaxed">
-              Watch the guided walkthrough video, link your BYOK API keys (Gemini, Claude, OpenAI /
-              Codex, Grok, DeepSeek, OpenRouter, or Ollama), paste the ready-made MCP config into
-              your editor, and invoke every dashboard agent via its dedicated slash command.
+              Follow 3 clean steps: first connect your LLM API keys (Gemini, Claude, OpenAI /
+              Codex, Grok, DeepSeek, OpenRouter, or Ollama), then watch the guided walkthrough and
+              connect your editor via MCP, and invoke every dashboard agent via its dedicated
+              command.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <a href="#llm-providers" className="dash-btn-primary">
-              <PlugZap className="w-4 h-4" />
-              <span>Jump to Connect Gemini / Claude / Codex APIs</span>
-            </a>
             <button
               type="button"
               onClick={() => startTour(0)}
-              className="dash-btn-secondary"
+              className="dash-btn-primary"
             >
               <Compass className="w-4 h-4" />
               <span>Start Step-by-Step Platform Tour</span>
             </button>
+            <a href="#editor-mcp" className="dash-btn-secondary">
+              <Terminal className="w-4 h-4" />
+              <span>Jump to Editor MCP</span>
+            </a>
             <Link href="/dashboard" className="dash-btn-secondary">
               <span>Back to Control Room</span>
             </Link>
           </div>
         </div>
-      </section>
 
-      {/* Top Interactive Video Showcase Card */}
-      <section className="dash-card p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+        {/* 3-Step Setup Roadmap Quick Navigation */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+          <a
+            href="#llm-providers"
+            className="rounded-xl p-3.5 border transition-colors flex items-start gap-3"
+            style={{
+              backgroundColor: "var(--dash-surface-2)",
+              borderColor: connectedLlmCount >= 2 ? "var(--dash-green)" : "var(--dash-accent)",
+            }}
+          >
             <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11.5px] font-semibold"
+              className="px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold shrink-0 mt-0.5"
+              style={{
+                backgroundColor: connectedLlmCount >= 2 ? "var(--dash-green-bg)" : "var(--dash-accent-bg)",
+                color: connectedLlmCount >= 2 ? "var(--dash-green)" : "var(--dash-accent)",
+              }}
+            >
+              Step 1
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold leading-snug">Connect LLM APIs</div>
+              <div className="font-mono text-[11px] dash-text-muted mt-0.5">
+                {connectedLlmCount.toLocaleString("en-US")} of 7 providers active · multi-LLM routing
+              </div>
+            </div>
+          </a>
+
+          <a
+            href="#editor-mcp"
+            className="rounded-xl p-3.5 border transition-colors flex items-start gap-3"
+            style={{
+              backgroundColor: "var(--dash-surface-2)",
+              borderColor: "var(--dash-border)",
+            }}
+          >
+            <span
+              className="px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold shrink-0 mt-0.5"
+              style={{
+                backgroundColor: "var(--dash-accent-bg)",
+                color: "var(--dash-accent)",
+              }}
+            >
+              Step 2
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold leading-snug">
+                Watch Video &amp; Connect Editor via MCP
+              </div>
+              <div className="font-mono text-[11px] dash-text-muted mt-0.5">
+                Antigravity, Cursor, VS Code, Claude, Codex, BYOK
+              </div>
+            </div>
+          </a>
+
+          <a
+            href="#dedicated-commands"
+            className="rounded-xl p-3.5 border transition-colors flex items-start gap-3"
+            style={{
+              backgroundColor: "var(--dash-surface-2)",
+              borderColor: "var(--dash-border)",
+            }}
+          >
+            <span
+              className="px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold shrink-0 mt-0.5"
               style={{
                 backgroundColor: "var(--dash-purple-bg)",
                 color: "var(--dash-purple)",
               }}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              Narrated Walkthrough · Female Voiceover + Background Music · Antigravity IDE · 1:05
+              Step 3
             </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => startTour(0)}
-            className="dash-btn-secondary py-1.5 px-3 text-[12px]"
-          >
-            <Compass className="w-3.5 h-3.5" style={{ color: "var(--dash-green)" }} />
-            <span>Start Step-by-Step Platform Tour</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* 16:9 HTML5 Video Container */}
-          <div className="xl:col-span-8">
-            <div
-              className="relative aspect-video w-full overflow-hidden rounded-2xl border shadow-lg"
-              style={{
-                backgroundColor: "var(--dash-code-bg)",
-                borderColor: "var(--dash-border-strong)",
-              }}
-            >
-              <video
-                ref={videoRef}
-                src="/video/nexos-antigravity-setup.webm"
-                poster="/video/nexos-antigravity-setup-poster.jpg"
-                controls
-                preload="metadata"
-                playsInline
-                onTimeUpdate={handleVideoTimeUpdate}
-                className="w-full h-full object-cover"
-              >
-                Your browser does not support HTML5 WebM video playback.
-              </video>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold leading-snug">
+                Use Dedicated Editor Commands
+              </div>
+              <div className="font-mono text-[11px] dash-text-muted mt-0.5">
+                /nexos:swarm, /nexos:hive &amp; {data.agents.length.toLocaleString("en-US")} custom commands
+              </div>
             </div>
-          </div>
-
-          {/* 4 Timestamp Chapter Pills */}
-          <div className="xl:col-span-4 space-y-3">
-            <div>
-              <h2 className="text-[16px] font-semibold tracking-tight">
-                Jump to a Video Chapter
-              </h2>
-              <p className="text-[12.5px] dash-text-muted mt-0.5">
-                Click any timestamp to seek and play that exact step in Antigravity IDE.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              {VIDEO_CHAPTERS.map((chapter, idx) => {
-                const isActive = activeChapterIdx === idx;
-                return (
-                  <button
-                    key={chapter.timeLabel}
-                    type="button"
-                    onClick={() => handleSeekChapter(idx, chapter.seconds)}
-                    className="w-full text-left rounded-xl px-3.5 py-3 border transition-all flex items-center gap-3"
-                    style={{
-                      backgroundColor: isActive
-                        ? "var(--dash-accent-bg)"
-                        : "var(--dash-surface-2)",
-                      borderColor: isActive
-                        ? "var(--dash-accent)"
-                        : "var(--dash-border)",
-                    }}
-                  >
-                    <span
-                      className="px-2 py-1 rounded-md font-mono text-[11.5px] font-semibold shrink-0"
-                      style={{
-                        backgroundColor: isActive
-                          ? "var(--dash-surface)"
-                          : "var(--dash-accent-bg)",
-                        color: "var(--dash-accent)",
-                      }}
-                    >
-                      {chapter.timeLabel}
-                    </span>
-                    <span
-                      className="text-[13.5px] font-medium leading-snug"
-                      style={{
-                        color: isActive ? "var(--dash-accent)" : "var(--dash-text)",
-                      }}
-                    >
-                      {chapter.title}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="dash-card-muted p-3.5 text-[12.5px] dash-text-muted leading-relaxed">
-              <strong style={{ color: "var(--dash-text)" }}>Tip:</strong> Follow along below —
-              every config snippet automatically inserts your selected API key and workspace MCP
-              URL.
-            </div>
-          </div>
+          </a>
         </div>
       </section>
 
-      {/* Prominent BYOK LLM Provider Vault Section */}
-      <section id="llm-providers" className="scroll-mt-6">
+      {/* STEP 1: Connect Your LLM APIs (Prominent Top Section) */}
+      <section id="llm-providers" className="space-y-3 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11.5px] font-bold uppercase tracking-wider"
+              style={{
+                backgroundColor: "var(--dash-accent-bg)",
+                color: "var(--dash-accent)",
+              }}
+            >
+              Step 1
+            </span>
+            <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-tight">
+              Connect Your LLM APIs
+            </h2>
+          </div>
+          <span className="font-mono text-[11.5px] dash-text-subtle">
+            7 Providers Supported · Gemini, Claude, OpenAI/Codex, Grok, DeepSeek, OpenRouter, Ollama
+          </span>
+        </div>
+
         <LlmProvidersPanel />
       </section>
 
-      {/* Seamless 3-Step Interactive MCP Setup Wizard */}
-      <section className="space-y-5">
-        {/* STEP 1: Pick or Create Your Scoped API Key */}
+      {/* STEP 2: Watch Video & Connect Your Editor via MCP */}
+      <section id="editor-mcp" className="space-y-5 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11.5px] font-bold uppercase tracking-wider"
+              style={{
+                backgroundColor: "var(--dash-accent-bg)",
+                color: "var(--dash-accent)",
+              }}
+            >
+              Step 2
+            </span>
+            <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-tight">
+              Watch Video &amp; Connect Your Editor via MCP
+            </h2>
+          </div>
+          <span className="font-mono text-[11.5px] dash-text-subtle">
+            1-Minute Walkthrough · Scoped Key · Editor Config · 21-Tool Live MCP Ping
+          </span>
+        </div>
+
+        {/* Narrated Antigravity Setup Video Showcase Card */}
+        <div className="dash-card p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11.5px] font-semibold"
+                style={{
+                  backgroundColor: "var(--dash-purple-bg)",
+                  color: "var(--dash-purple)",
+                }}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Narrated Walkthrough · Female Voiceover + Background Music · Antigravity IDE · 1:05
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => startTour(0)}
+              className="dash-btn-secondary py-1.5 px-3 text-[12px]"
+            >
+              <Compass className="w-3.5 h-3.5" style={{ color: "var(--dash-green)" }} />
+              <span>Start Step-by-Step Platform Tour</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            {/* 16:9 HTML5 Video Container */}
+            <div className="xl:col-span-8">
+              <div
+                className="relative aspect-video w-full overflow-hidden rounded-2xl border shadow-lg"
+                style={{
+                  backgroundColor: "var(--dash-code-bg)",
+                  borderColor: "var(--dash-border-strong)",
+                }}
+              >
+                <video
+                  ref={videoRef}
+                  src="/video/nexos-antigravity-setup.webm"
+                  poster="/video/nexos-antigravity-setup-poster.jpg"
+                  controls
+                  preload="metadata"
+                  playsInline
+                  onTimeUpdate={handleVideoTimeUpdate}
+                  className="w-full h-full object-cover"
+                >
+                  Your browser does not support HTML5 WebM video playback.
+                </video>
+              </div>
+            </div>
+
+            {/* 4 Timestamp Chapter Pills */}
+            <div className="xl:col-span-4 space-y-3">
+              <div>
+                <h3 className="text-[16px] font-semibold tracking-tight">
+                  Jump to a Video Chapter
+                </h3>
+                <p className="text-[12.5px] dash-text-muted mt-0.5">
+                  Click any timestamp to seek and play that exact step in Antigravity IDE.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                {VIDEO_CHAPTERS.map((chapter, idx) => {
+                  const isActive = activeChapterIdx === idx;
+                  return (
+                    <button
+                      key={chapter.timeLabel}
+                      type="button"
+                      onClick={() => handleSeekChapter(idx, chapter.seconds)}
+                      className="w-full text-left rounded-xl px-3.5 py-3 border transition-all flex items-center gap-3"
+                      style={{
+                        backgroundColor: isActive
+                          ? "var(--dash-accent-bg)"
+                          : "var(--dash-surface-2)",
+                        borderColor: isActive
+                          ? "var(--dash-accent)"
+                          : "var(--dash-border)",
+                      }}
+                    >
+                      <span
+                        className="px-2 py-1 rounded-md font-mono text-[11.5px] font-semibold shrink-0"
+                        style={{
+                          backgroundColor: isActive
+                            ? "var(--dash-surface)"
+                            : "var(--dash-accent-bg)",
+                          color: "var(--dash-accent)",
+                        }}
+                      >
+                        {chapter.timeLabel}
+                      </span>
+                      <span
+                        className="text-[13.5px] font-medium leading-snug"
+                        style={{
+                          color: isActive ? "var(--dash-accent)" : "var(--dash-text)",
+                        }}
+                      >
+                        {chapter.title}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="dash-card-muted p-3.5 text-[12.5px] dash-text-muted leading-relaxed">
+                <strong style={{ color: "var(--dash-text)" }}>Tip:</strong> Follow along below —
+                every config snippet automatically inserts your selected API key and workspace MCP
+                URL.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* STEP 2A: Pick or Create Your Scoped API Key */}
         <div className="dash-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-3">
               <span
-                className="w-8 h-8 rounded-xl font-mono text-[13px] font-bold flex items-center justify-center shrink-0"
+                className="px-2.5 h-8 rounded-xl font-mono text-[12.5px] font-bold flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: "var(--dash-accent-bg)",
                   color: "var(--dash-accent)",
                 }}
               >
-                1
+                2A
               </span>
               <div>
-                <h2 className="text-[18px] font-semibold tracking-tight">
+                <h3 className="text-[18px] font-semibold tracking-tight">
                   Pick or Create Your Scoped API Key
-                </h2>
+                </h3>
                 <p className="text-[13.5px] dash-text-muted mt-0.5">
                   Select an active workspace key below or mint a dedicated Antigravity IDE key
-                  right here — it auto-fills Step 2 and Step 3.
+                  right here — it auto-fills Step 2B and Step 2C.
                 </p>
               </div>
             </div>
@@ -788,22 +920,22 @@ export default function DashboardSetupPage() {
           )}
         </div>
 
-        {/* STEP 2: Copy Your MCP Config for Your Editor / LLM */}
+        {/* STEP 2B: Copy Your MCP Config for Your Editor / LLM */}
         <div className="dash-card p-5 sm:p-6 space-y-5">
           <div className="flex items-start gap-3">
             <span
-              className="w-8 h-8 rounded-xl font-mono text-[13px] font-bold flex items-center justify-center shrink-0"
+              className="px-2.5 h-8 rounded-xl font-mono text-[12.5px] font-bold flex items-center justify-center shrink-0"
               style={{
                 backgroundColor: "var(--dash-accent-bg)",
                 color: "var(--dash-accent)",
               }}
             >
-              2
+              2B
             </span>
             <div>
-              <h2 className="text-[18px] font-semibold tracking-tight">
+              <h3 className="text-[18px] font-semibold tracking-tight">
                 Copy Your MCP Config for Your Editor / LLM
-              </h2>
+              </h3>
               <p className="text-[13.5px] dash-text-muted mt-0.5">
                 Pick your editor or SDK below. Your selected API key and live MCP URL are already
                 injected and ready to paste.
@@ -999,23 +1131,23 @@ export default function DashboardSetupPage() {
           </div>
         </div>
 
-        {/* STEP 3: Test Live MCP Connection Right Here */}
+        {/* STEP 2C: Test Live MCP Connection Right Here */}
         <div className="dash-card p-5 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-start gap-3">
               <span
-                className="w-8 h-8 rounded-xl font-mono text-[13px] font-bold flex items-center justify-center shrink-0"
+                className="px-2.5 h-8 rounded-xl font-mono text-[12.5px] font-bold flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: "var(--dash-accent-bg)",
                   color: "var(--dash-accent)",
                 }}
               >
-                3
+                2C
               </span>
               <div>
-                <h2 className="text-[18px] font-semibold tracking-tight">
+                <h3 className="text-[18px] font-semibold tracking-tight">
                   Test Live MCP Connection Right Here
-                </h2>
+                </h3>
                 <p className="text-[13.5px] dash-text-muted mt-0.5">
                   Send a real JSON-RPC 2.0 <code className="font-mono">initialize</code> and{" "}
                   <code className="font-mono">tools/list</code> handshake to{" "}
@@ -1130,37 +1262,59 @@ export default function DashboardSetupPage() {
         </div>
       </section>
 
-      {/* NEW Section: Dedicated Editor Commands for Every Dashboard Agent, Swarm & Hive-Mind */}
-      <section id="dedicated-commands" className="dash-card p-5 sm:p-6 space-y-6 scroll-mt-6">
-        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-          <div className="space-y-1.5 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
-                style={{
-                  backgroundColor: "var(--dash-accent-bg)",
-                  color: "var(--dash-accent)",
-                }}
-              >
-                <Terminal className="w-3.5 h-3.5" />
-                MCP prompts/list + nexos_run_agent
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
-                style={{
-                  backgroundColor: "var(--dash-green-bg)",
-                  color: "var(--dash-green)",
-                }}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                {data.agents.length.toLocaleString("en-US")} Dedicated Agent Command
-                {data.agents.length === 1 ? "" : "s"} Ready
-              </span>
-            </div>
-
-            <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight">
-              Your Dedicated Editor Commands (Access Every Dashboard Agent, Swarm &amp; Hive-Mind)
+      {/* STEP 3: Use Your Dedicated Editor Commands */}
+      <section id="dedicated-commands" className="space-y-3 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11.5px] font-bold uppercase tracking-wider"
+              style={{
+                backgroundColor: "var(--dash-purple-bg)",
+                color: "var(--dash-purple)",
+              }}
+            >
+              Step 3
+            </span>
+            <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-tight">
+              Use Your Dedicated Editor Commands
             </h2>
+          </div>
+          <span className="font-mono text-[11.5px] dash-text-subtle">
+            MCP prompts/list · nexos_run_agent · {data.agents.length.toLocaleString("en-US")} Custom Command
+            {data.agents.length === 1 ? "" : "s"} Ready
+          </span>
+        </div>
+
+        <div className="dash-card p-5 sm:p-6 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+            <div className="space-y-1.5 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: "var(--dash-accent-bg)",
+                    color: "var(--dash-accent)",
+                  }}
+                >
+                  <Terminal className="w-3.5 h-3.5" />
+                  MCP prompts/list + nexos_run_agent
+                </span>
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: "var(--dash-green-bg)",
+                    color: "var(--dash-green)",
+                  }}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  {data.agents.length.toLocaleString("en-US")} Dedicated Agent Command
+                  {data.agents.length === 1 ? "" : "s"} Ready
+                </span>
+              </div>
+
+              <h3 className="text-[19px] sm:text-[21px] font-semibold tracking-tight">
+                Access Every Dashboard Agent, Swarm &amp; Hive-Mind From Your Editor
+              </h3>
             <p className="text-[13.5px] dash-text-muted leading-relaxed">
               Every agent, swarm, and hive-mind you build on the Nexos Dashboard is immediately
               callable inside{" "}
@@ -1520,6 +1674,7 @@ export default function DashboardSetupPage() {
               })}
             </div>
           )}
+        </div>
         </div>
       </section>
 

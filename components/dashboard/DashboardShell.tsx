@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   BookOpen,
+  ChevronDown,
   Compass,
   Cpu,
   CreditCard,
@@ -27,12 +28,23 @@ import { type PermissionRole } from "@/lib/platform-types";
 import { useDashboard } from "./DashboardContext";
 import { GuidedTourOverlay } from "./GuidedTourOverlay";
 
-const DASHBOARD_NAV_LINKS = [
-  { href: "/dashboard", label: "Live Control", icon: Activity, exact: true, showRunningBadge: true },
-  { href: "/dashboard/studio", label: "Create", icon: Wand2, exact: false },
-  { href: "/dashboard/approvals", label: "Communicate", icon: MessageSquare, exact: false, showApprovalsBadge: true },
-  { href: "/dashboard/neural-mesh", label: "Neural Mesh", icon: Cpu, exact: false },
+const PRIMARY_NAV_LINKS = [
+  { href: "/dashboard", label: "Workspace", icon: Activity, exact: true, showRunningBadge: true },
   { href: "/dashboard/setup", label: "Setup & LLMs", icon: PlayCircle, exact: false },
+  { href: "/dashboard/studio", label: "Create & Download", icon: Wand2, exact: false },
+  { href: "/dashboard/approvals", label: "Chat & Approvals", icon: MessageSquare, exact: false, showApprovalsBadge: true },
+  { href: "/dashboard/neural-mesh", label: "Neural Mesh", icon: Cpu, exact: false },
+];
+
+const MORE_DROPDOWN_LINKS = [
+  { href: "/dashboard/keys", label: "Keys, Team & Custom Tiers", desc: "API keys, BYOK LLMs, custom roles & capabilities", icon: KeyRound },
+  { href: "/dashboard/billing", label: "Billing & Spend Caps", desc: "Plans, gateway budget cap & cost ledger", icon: CreditCard },
+  { href: "/docs/command-book", label: "Command Book", desc: "All 21 MCP tools, slash commands & SDK reference", icon: BookOpen },
+  { href: "/legal", label: "Legal & Engram Storage Policy", desc: "Data privacy, ZDR & Neural Mesh retention", icon: Scale },
+];
+
+const ALL_MOBILE_NAV_LINKS = [
+  ...PRIMARY_NAV_LINKS,
   { href: "/dashboard/keys", label: "Keys & Team", icon: KeyRound, exact: false },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard, exact: false },
 ];
@@ -56,6 +68,30 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   } = useDashboard();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMoreMenuOpen(false);
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   const isActive = (href: string, exact: boolean) => {
     if (exact) return pathname === href;
@@ -99,16 +135,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
 
-          {/* Primary Dashboard Navigation */}
-          <nav aria-label="Dashboard Navigation" className="hidden xl:flex items-center gap-0.5 shrink-0">
-            {DASHBOARD_NAV_LINKS.map((item) => {
+          {/* Minimalistic Primary Dashboard Navigation + Clean More Dropdown */}
+          <nav aria-label="Dashboard Navigation" className="hidden lg:flex items-center gap-1 shrink-0">
+            {PRIMARY_NAV_LINKS.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href, item.exact);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[12.5px] font-medium whitespace-nowrap transition-all"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all"
                   style={{
                     backgroundColor: active ? "var(--dash-accent-bg)" : "transparent",
                     color: active ? "var(--dash-accent)" : "var(--dash-text-muted)",
@@ -143,6 +179,85 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+
+            {/* Clean More Dropdown Menu */}
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={moreMenuOpen}
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all"
+                style={{
+                  backgroundColor:
+                    moreMenuOpen || pathname === "/dashboard/keys" || pathname === "/dashboard/billing"
+                      ? "var(--dash-accent-bg)"
+                      : "transparent",
+                  color:
+                    moreMenuOpen || pathname === "/dashboard/keys" || pathname === "/dashboard/billing"
+                      ? "var(--dash-accent)"
+                      : "var(--dash-text-muted)",
+                }}
+              >
+                <span>Manage</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${moreMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {moreMenuOpen && (
+                <div
+                  className="absolute right-0 mt-2 w-72 rounded-2xl border p-2 shadow-2xl z-50"
+                  style={{
+                    backgroundColor: "var(--dash-surface)",
+                    borderColor: "var(--dash-border-strong)",
+                  }}
+                >
+                  {MORE_DROPDOWN_LINKS.map((item) => {
+                    const Icon = item.icon;
+                    const active = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMoreMenuOpen(false)}
+                        className="flex items-start gap-2.5 p-2.5 rounded-xl transition-colors"
+                        style={{
+                          backgroundColor: active ? "var(--dash-accent-bg)" : "transparent",
+                        }}
+                      >
+                        <Icon
+                          className="w-4 h-4 mt-0.5 shrink-0"
+                          style={{ color: active ? "var(--dash-accent)" : "var(--dash-text-muted)" }}
+                        />
+                        <div className="min-w-0">
+                          <div
+                            className="text-[13px] font-medium leading-snug"
+                            style={{ color: active ? "var(--dash-accent)" : "var(--dash-text)" }}
+                          >
+                            {item.label}
+                          </div>
+                          <div className="text-[11.5px] dash-text-subtle leading-snug mt-0.5">{item.desc}</div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                  <div className="mt-1 pt-1 border-t" style={{ borderColor: "var(--dash-border)" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        startTour(0);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-[12.5px] font-medium transition-colors"
+                      style={{ color: "var(--dash-green)" }}
+                    >
+                      <Compass className="w-4 h-4 shrink-0" />
+                      <span>Start Step-by-Step Guided Tour</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </nav>
 
           {/* Right Controls: Guided Tour + Role Context + Docs + Sign Out + Dark/Light Mode Toggle AT THE END */}
@@ -220,7 +335,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle dashboard navigation"
-              className="xl:hidden p-2 rounded-lg border"
+              className="lg:hidden p-2 rounded-lg border"
               style={{
                 backgroundColor: "var(--dash-surface-2)",
                 borderColor: "var(--dash-border)",
@@ -261,14 +376,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         {/* Mobile / Tablet Navigation Drawer */}
         {mobileMenuOpen && (
           <div
-            className="xl:hidden border-t px-4 py-3 space-y-2"
+            className="lg:hidden border-t px-4 py-3 space-y-2"
             style={{
               backgroundColor: "var(--dash-surface)",
               borderColor: "var(--dash-border)",
             }}
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {DASHBOARD_NAV_LINKS.map((item) => {
+              {ALL_MOBILE_NAV_LINKS.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href, item.exact);
                 return (
