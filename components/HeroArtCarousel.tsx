@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 const HERO_SCENES = [
   {
@@ -63,13 +63,11 @@ export function HeroArtCarousel() {
     return () => clearTimeout(id);
   }, [activeIdx, paused]);
 
-  const activeScene = HERO_SCENES[activeIdx];
-
   return (
     <section className="relative bg-[#030710] text-[#e5f4ff] pt-[108px] sm:pt-[116px] pb-0 overflow-hidden">
       {/* FULL-BLEED MONOCHROME CYCLING ART HERO — Preserving Einstein, Newton & Pioneers */}
       <div
-        className="relative isolate min-h-[640px] lg:min-h-[700px] flex flex-col justify-between overflow-hidden"
+        className="relative isolate min-h-[580px] lg:min-h-[650px] flex flex-col justify-center overflow-hidden"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
       >
@@ -107,14 +105,9 @@ export function HeroArtCarousel() {
           );
         })}
 
-        {/* FOREGROUND MINIMALIST EDITORIAL HERO COPY */}
-        <div className="relative z-10 max-w-[1360px] w-full mx-auto px-6 pt-16 sm:pt-24 pb-10 flex-1 flex flex-col justify-between">
+        {/* FOREGROUND ULTRA-MINIMALIST HERO COPY */}
+        <div className="relative z-10 max-w-[1360px] w-full mx-auto px-6 py-20 sm:py-24">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.22em] text-[#7fc8ff] mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#7fc8ff] shadow-[0_0_10px_#7fc8ff]" />
-              <span>Neural Mesh · Swarms · Hive-Minds</span>
-            </div>
-
             <h1 className="font-display text-[52px] sm:text-[68px] lg:text-[82px] font-extralight leading-[0.98] tracking-[-0.035em] text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.65)]">
               Own your
               <br />
@@ -126,97 +119,19 @@ export function HeroArtCarousel() {
               <span className="text-white font-medium">95.6%</span> with zero accuracy loss.
             </p>
 
-            {/* Focused Two-Action Conversion Funnel (Hick's Law) */}
-            <div className="mt-9 flex flex-wrap items-center gap-3.5">
+            <div className="mt-9 flex flex-wrap items-center">
               <Link href="/pricing" className="btn-primary-dark px-6 py-3.5 text-[14px]">
                 <span>Start from $79/mo</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <a
-                href="#how-it-works"
-                className="btn-secondary-dark px-6 py-3.5 text-[14px] backdrop-blur-md bg-[#030710]/65 border-white/25 text-white hover:border-[#7fc8ff]"
-              >
-                <span>Watch 25s Film</span>
-                <ArrowUpRight className="w-4 h-4 text-[#7fc8ff]" />
-              </a>
             </div>
 
-            {/* Quiet Confidence Proof Line */}
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[12px] text-[#cce9ff]/65">
               <span>2× lower pricing</span>
               <span className="text-white/25">·</span>
               <span>&lt; 2-day payback</span>
               <span className="text-white/25">·</span>
               <span>7,100+ active builders</span>
-            </div>
-          </div>
-
-          {/* BOTTOM GLASS STRIP: 3 Minimalist Proof Numbers + Sleek Art Scene Switcher */}
-          <div className="mt-16 pt-6 border-t border-white/10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="grid grid-cols-3 gap-6 sm:gap-10 max-w-xl">
-              <div>
-                <div className="font-display text-[28px] sm:text-[34px] font-light tracking-tight text-white leading-none">
-                  -95.6%
-                </div>
-                <div className="mt-1.5 font-mono text-[11.5px] text-[#cce9ff]/70">
-                  Frontier token spend
-                </div>
-              </div>
-              <div>
-                <div className="font-display text-[28px] sm:text-[34px] font-light tracking-tight text-[#7fc8ff] leading-none">
-                  3.1 µs
-                </div>
-                <div className="mt-1.5 font-mono text-[11.5px] text-[#cce9ff]/70">
-                  Swarm memory IPC
-                </div>
-              </div>
-              <div>
-                <div className="font-display text-[28px] sm:text-[34px] font-light tracking-tight text-[#a6f4c5] leading-none">
-                  100%
-                </div>
-                <div className="mt-1.5 font-mono text-[11.5px] text-[#cce9ff]/70">
-                  Verified pass rate
-                </div>
-              </div>
-            </div>
-
-            {/* Minimalist Scene Switcher with Hairline Progress */}
-            <div className="flex flex-col items-start lg:items-end gap-2">
-              <div
-                role="group"
-                aria-label="Hero artwork switcher"
-                className="inline-flex items-center gap-1 bg-[#030710]/75 backdrop-blur-xl border border-white/15 p-1 rounded-full"
-              >
-                {HERO_SCENES.map((s, idx) => {
-                  const isCurrent = activeIdx === idx;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-pressed={isCurrent}
-                      onClick={() => setActiveIdx(idx)}
-                      className={`relative overflow-hidden px-3.5 py-1.5 rounded-full font-mono text-[12px] transition-all ${
-                        isCurrent
-                          ? "bg-white text-[#030710] font-semibold"
-                          : "text-white/70 hover:text-white"
-                      }`}
-                    >
-                      <span className="relative z-10">
-                        {s.index} · {s.label}
-                      </span>
-                      {isCurrent && !paused && (
-                        <span
-                          key={`prog-${activeIdx}`}
-                          className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#006ddd] animate-hero-progress"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="font-mono text-[11.5px] text-[#cce9ff]/60 tracking-tight">
-                {activeScene.caption}
-              </div>
             </div>
           </div>
         </div>
