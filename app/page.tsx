@@ -6,6 +6,7 @@ import { LifecycleWheelSection } from "@/components/LifecycleWheelSection";
 import { FrameworkCardsSection } from "@/components/FrameworkCardsSection";
 import { FrontierSavingsExplorer } from "@/components/FrontierSavingsExplorer";
 import { CustomerCarouselSection } from "@/components/CustomerCarouselSection";
+import { TrustedCompaniesStrip } from "@/components/TrustedCompaniesStrip";
 
 export default function HomePage() {
   return (
@@ -30,6 +31,9 @@ export default function HomePage() {
 
       {/* 7. Production Proof Metrics & Customer Stories Carousel */}
       <CustomerCarouselSection />
+
+      {/* 8. Trusted by AI Teams Marquee */}
+      <TrustedCompaniesStrip />
     </div>
   );
 }

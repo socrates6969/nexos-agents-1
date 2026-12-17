@@ -10,8 +10,6 @@ import {
   ArrowUpRight,
   LayoutDashboard,
   LogOut,
-  Play,
-  BookOpen,
 } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { useAuth } from "./AuthProvider";
@@ -66,12 +64,12 @@ const PLATFORM_PRODUCTS = [
 const QUICK_DOCS = [
   { name: "Documentation Hub", href: "/docs", desc: "Full technical architecture & SDK guides" },
   { name: "Cloud MCP Setup", href: "/docs/cloud-mcp", desc: "Connect Antigravity, Cursor & Claude in 60s" },
+  { name: "Command Book", href: "/docs/command-book", desc: "All 21 MCP tools, slash commands & SDK reference" },
   { name: "Swarms & Hive-Minds", href: "/docs/swarms", desc: "CRDT gossip, work-stealing & quadratic math" },
-  { name: "Dynamic Routing Proof", href: "/docs/dynamic-routing", desc: "5-tier cascade & empirical benchmark math" },
   { name: "Customer Stories", href: "/customers", desc: "Verified production ROI across 2,660+ teams" },
 ];
 
-const SMOOTH_EASE = "duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]";
+const SMOOTH_EASE = "duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -80,6 +78,7 @@ export function Navbar() {
 
   const startsLight = pathname === "/pricing" || pathname === "/customers";
   const [isLightMode, setIsLightMode] = useState<boolean>(startsLight);
+  const [scrolled, setScrolled] = useState<boolean>(false);
   const [openMenu, setOpenMenu] = useState<"platform" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -102,7 +101,7 @@ export function Navbar() {
     closeTimerRef.current = setTimeout(() => {
       openedByHoverRef.current = false;
       setOpenMenu(null);
-    }, 150);
+    }, 160);
   }, [cancelCloseTimer]);
 
   const openPlatformDropdown = useCallback(() => {
@@ -136,6 +135,8 @@ export function Navbar() {
 
     const evaluateSurface = () => {
       rafRef.current = null;
+      setScrolled(window.scrollY > 18);
+
       const lightSections = document.querySelectorAll<HTMLElement>('[data-light-bg="true"]');
       if (lightSections.length === 0) {
         if (lightRef.current) {
@@ -146,8 +147,8 @@ export function Navbar() {
       }
 
       const navRect = navRef.current?.getBoundingClientRect();
-      const navTop = navRect ? navRect.top : 40;
-      const navBottom = navRect ? navRect.bottom : 104;
+      const navTop = navRect ? navRect.top : 18;
+      const navBottom = navRect ? navRect.bottom : 80;
       const navHeight = Math.max(1, navBottom - navTop);
 
       let overlap = 0;
@@ -228,80 +229,64 @@ export function Navbar() {
   }
 
   return (
-    <div ref={headerRef} className="fixed top-0 left-0 right-0 z-50">
-      {/* Slim High-Converting Value Bar (Anchoring 2x Lower Pricing + 95.6% Savings) */}
-      <div className="bg-[#006ddd] text-white text-center px-3 sm:px-4 py-1.5 text-[12px] font-mono tracking-tight border-b border-white/15">
-        <div className="max-w-7xl mx-auto flex items-center justify-center gap-x-2.5 truncate">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#a6f4c5] shrink-0" aria-hidden="true" />
-          <span className="truncate">
-            <strong className="font-semibold">New 2× Lower Pricing</strong>
-            <span className="hidden sm:inline"> · Plans from $79/mo · Cut Claude, Gemini &amp; GPT bills up to 95.6%</span>
-            <span className="sm:hidden"> · From $79/mo · -95.6% AI Spend</span>
-          </span>
-          <span className="opacity-40">|</span>
-          <Link
-            href="/pricing#calculator"
-            className="inline-flex items-center gap-1 font-medium underline underline-offset-4 hover:text-[#e5f4ff] shrink-0"
-          >
-            <span>See ROI</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </div>
-
-      {/* Hick-Hyman Optimized 4-Link Minimalist Glass Header (-35.7% decision latency) */}
-      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 pt-2.5">
+    <div ref={headerRef} className="fixed top-0 left-0 right-0 z-50 pointer-events-none">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4">
         <div
-          className="relative"
+          className="relative pointer-events-auto"
           onMouseEnter={cancelCloseTimer}
           onMouseLeave={scheduleCloseMenu}
         >
+          {/* Floating Editorial Glass Capsule Navbar */}
           <nav
             ref={navRef}
             aria-label="Primary"
             data-theme-mode={isLightMode ? "light" : "dark"}
-            className={`relative rounded-xl border px-4 sm:px-5 h-[58px] sm:h-[62px] flex items-center justify-between backdrop-blur-2xl backdrop-saturate-150 transition-all ${SMOOTH_EASE} ${
+            className={`relative rounded-full px-5 sm:px-6 h-[60px] grid grid-cols-[1fr_auto_1fr] items-center backdrop-blur-2xl backdrop-saturate-150 transition-all ${SMOOTH_EASE} ${
               isLightMode
-                ? "bg-white/92 border-[#cbd9e6] text-[#030710] shadow-[0_8px_28px_rgba(3,7,16,0.07)]"
-                : "bg-[#030710]/82 border-white/15 text-[#cce9ff] shadow-[0_14px_38px_rgba(0,0,0,0.48)]"
+                ? "bg-white/90 border border-[#030710]/10 text-[#030710] shadow-[0_10px_36px_rgba(3,7,16,0.08)]"
+                : scrolled
+                ? "bg-[#060b16]/85 border border-white/[0.12] text-[#e5f4ff] shadow-[0_18px_48px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                : "bg-[#060b16]/60 border border-white/[0.11] text-[#e5f4ff] shadow-[0_12px_36px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.09)]"
             }`}
           >
-            {/* Brand Logo */}
-            <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-              <BrandMark
-                className="w-6 h-6 transition-transform duration-300 group-hover:rotate-12"
-                color={isLightMode ? "#030710" : "#ffffff"}
-                accent={isLightMode ? "#006ddd" : "#7fc8ff"}
-              />
-              <span
-                className={`font-display text-[19px] font-semibold tracking-tight transition-colors ${SMOOTH_EASE} ${
-                  isLightMode ? "text-[#030710]" : "text-white"
-                }`}
-              >
-                Nexos
-              </span>
-            </Link>
+            {/* Left: Refined Brand Lockup */}
+            <div className="flex items-center justify-start">
+              <Link href="/" className="inline-flex items-center gap-2.5 group shrink-0">
+                <BrandMark
+                  className="w-[22px] h-[22px] transition-transform duration-300 group-hover:rotate-12"
+                  color={isLightMode ? "#030710" : "#ffffff"}
+                  accent={isLightMode ? "#006ddd" : "#7fc8ff"}
+                />
+                <span
+                  className={`font-display text-[18px] font-semibold tracking-[-0.02em] transition-colors ${SMOOTH_EASE} ${
+                    isLightMode ? "text-[#030710]" : "text-white"
+                  }`}
+                >
+                  Nexos
+                </span>
+              </Link>
+            </div>
 
-            {/* Desktop Center: 4 Crystal-Clear Paths (Platform · How It Works · Pricing · Docs) */}
-            <div className="hidden lg:flex items-center gap-1.5 font-mono text-[13px]">
+            {/* Center: Mathematically Centered Editorial Nav Links */}
+            <div className="hidden lg:flex items-center justify-center gap-1 font-display text-[13.5px] font-medium">
               <button
                 type="button"
                 aria-expanded={openMenu === "platform"}
                 onMouseEnter={openPlatformDropdown}
                 onClick={handlePlatformClick}
-                className={`flex items-center gap-1 px-3.5 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                className={`inline-flex items-center gap-1 px-4 py-2 rounded-full transition-all ${SMOOTH_EASE} ${
                   openMenu === "platform"
                     ? isLightMode
-                      ? "bg-[#e5f4ff] text-[#006ddd]"
-                      : "bg-white/10 text-[#7fc8ff]"
+                      ? "bg-[#030710]/[0.06] text-[#030710]"
+                      : "bg-white/[0.1] text-white"
                     : isLightMode
-                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
-                    : "hover:bg-white/5 hover:text-white"
+                    ? "text-[#030710]/75 hover:text-[#030710] hover:bg-[#030710]/[0.04]"
+                    : "text-white/75 hover:text-white hover:bg-white/[0.06]"
                 }`}
               >
-                Platform
+                <span>Platform</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  className={`w-3.5 h-3.5 opacity-70 transition-transform duration-200 ${
                     openMenu === "platform" ? "rotate-180" : ""
                   }`}
                 />
@@ -309,158 +294,136 @@ export function Navbar() {
 
               <Link
                 href="/#how-it-works"
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                className={`px-4 py-2 rounded-full transition-all ${SMOOTH_EASE} ${
                   isLightMode
-                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
-                    : "hover:bg-white/5 hover:text-white"
+                    ? "text-[#030710]/75 hover:text-[#030710] hover:bg-[#030710]/[0.04]"
+                    : "text-white/75 hover:text-white hover:bg-white/[0.06]"
                 }`}
               >
-                <Play className="w-3 h-3 text-[#7fc8ff] fill-current" />
-                <span>How It Works</span>
+                How It Works
               </Link>
 
               <Link
                 href="/pricing"
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full transition-all ${SMOOTH_EASE} ${
                   isRouteActive("/pricing")
                     ? isLightMode
-                      ? "bg-[#e5f4ff] text-[#006ddd] font-semibold"
-                      : "bg-white/10 text-[#7fc8ff] font-semibold"
+                      ? "bg-[#030710]/[0.07] text-[#030710]"
+                      : "bg-white/[0.11] text-white"
                     : isLightMode
-                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
-                    : "hover:bg-white/5 hover:text-white"
+                    ? "text-[#030710]/75 hover:text-[#030710] hover:bg-[#030710]/[0.04]"
+                    : "text-white/75 hover:text-white hover:bg-white/[0.06]"
                 }`}
               >
                 <span>Pricing</span>
-                <span
-                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
-                    isLightMode
-                      ? "bg-[#ecfdf3] text-[#027a48]"
-                      : "bg-[#027a48]/35 text-[#a6f4c5]"
-                  }`}
-                >
-                  2× Lower
-                </span>
               </Link>
 
               <Link
                 href="/docs"
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors ${SMOOTH_EASE} ${
+                className={`px-4 py-2 rounded-full transition-all ${SMOOTH_EASE} ${
                   isRouteActive("/docs")
                     ? isLightMode
-                      ? "bg-[#e5f4ff] text-[#006ddd] font-semibold"
-                      : "bg-white/10 text-[#7fc8ff] font-semibold"
+                      ? "bg-[#030710]/[0.07] text-[#030710]"
+                      : "bg-white/[0.11] text-white"
                     : isLightMode
-                    ? "hover:bg-[#f2faff] hover:text-[#006ddd]"
-                    : "hover:bg-white/5 hover:text-white"
+                    ? "text-[#030710]/75 hover:text-[#030710] hover:bg-[#030710]/[0.04]"
+                    : "text-white/75 hover:text-white hover:bg-white/[0.06]"
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5 opacity-75" />
-                <span>Docs</span>
+                Docs
               </Link>
             </div>
 
-            {/* Desktop Right: Frictionless Conversion CTA */}
-            <div className="hidden lg:flex items-center gap-2 shrink-0">
-              {user ? (
-                <>
-                  <Link
-                    href="/dashboard"
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-[13px] font-medium shadow-sm transition-all ${SMOOTH_EASE} hover:-translate-y-[1px] ${
-                      isLightMode
-                        ? "bg-[#030710] text-[#f2faff] hover:bg-[#161f34]"
-                        : "bg-[#e5f4ff] text-[#030710] hover:bg-white"
-                    }`}
-                  >
-                    <LayoutDashboard className="w-3.5 h-3.5" /> Dashboard
-                  </Link>
-                  <Link
-                    href="/pricing"
-                    className={`font-mono text-[11px] font-semibold uppercase px-2.5 py-1.5 rounded-md border transition-colors ${SMOOTH_EASE} ${
-                      user.paid
-                        ? isLightMode
-                          ? "bg-[#ecfdf3] border-[#6ce9a6] text-[#027a48]"
-                          : "bg-[#027a48]/25 border-[#10b981]/60 text-[#a6f4c5]"
-                        : isLightMode
-                        ? "bg-[#fef3c7] border-[#f59e0b]/80 text-[#92400e]"
-                        : "bg-[#7a2e0e]/45 border-[#f79009]/65 text-[#fec84b]"
-                    }`}
-                  >
-                    {user.isAdmin ? "ADMIN" : user.paid ? user.plan : "Upgrade"}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    aria-label="Log out"
-                    title={`Log out (${user.email})`}
-                    className={`p-2 rounded-lg border transition-colors ${SMOOTH_EASE} ${
-                      isLightMode
-                        ? "bg-white border-[#cbd5e1] text-[#030710] hover:bg-[#f2faff] hover:border-[#006ddd]"
-                        : "bg-[#0d1322]/60 border-[#2f4b68] text-[#cce9ff] hover:border-[#7fc8ff] hover:text-white"
-                    }`}
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className={`px-3.5 py-2 rounded-lg font-mono text-[13px] font-medium transition-colors ${SMOOTH_EASE} ${
-                      isLightMode
-                        ? "text-[#030710]/75 hover:text-[#006ddd] hover:bg-[#f2faff]"
-                        : "text-[#cce9ff]/85 hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    Sign in
-                  </Link>
-                  <Link
-                    href="/pricing"
-                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-[13px] font-semibold shadow-sm transition-all ${SMOOTH_EASE} hover:-translate-y-[1px] ${
-                      isLightMode
-                        ? "bg-[#030710] text-[#f2faff] hover:bg-[#161f34]"
-                        : "bg-[#e5f4ff] text-[#030710] hover:bg-white hover:shadow-[0_0_22px_rgba(127,200,255,0.4)]"
-                    }`}
-                  >
-                    <span>Start from $79/mo</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Link>
-                </>
-              )}
-            </div>
+            {/* Right: Tactile Pill Actions */}
+            <div className="flex items-center justify-end gap-2">
+              <div className="hidden lg:flex items-center gap-2 shrink-0">
+                {user ? (
+                  <>
+                    <Link
+                      href="/dashboard"
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full font-display text-[13.5px] font-semibold tracking-tight transition-all ${SMOOTH_EASE} hover:-translate-y-[0.5px] ${
+                        isLightMode
+                          ? "bg-[#030710] text-white hover:bg-[#161f34]"
+                          : "bg-white text-[#030710] hover:bg-[#e5f4ff] shadow-[0_4px_18px_rgba(255,255,255,0.16)]"
+                      }`}
+                    >
+                      <LayoutDashboard className="w-3.5 h-3.5" />
+                      <span>Dashboard</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      aria-label="Log out"
+                      title={`Log out (${user.email})`}
+                      className={`p-2 rounded-full transition-colors ${SMOOTH_EASE} ${
+                        isLightMode
+                          ? "text-[#030710]/60 hover:text-[#030710] hover:bg-[#030710]/[0.06]"
+                          : "text-white/65 hover:text-white hover:bg-white/[0.08]"
+                      }`}
+                    >
+                      <LogOut className="w-4 h-4" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/login"
+                      className={`px-4 py-2 rounded-full font-display text-[13.5px] font-medium transition-colors ${SMOOTH_EASE} ${
+                        isLightMode
+                          ? "text-[#030710]/75 hover:text-[#030710] hover:bg-[#030710]/[0.05]"
+                          : "text-white/75 hover:text-white hover:bg-white/[0.07]"
+                      }`}
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href="/pricing"
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-display text-[13.5px] font-semibold tracking-tight transition-all ${SMOOTH_EASE} hover:-translate-y-[0.5px] ${
+                        isLightMode
+                          ? "bg-[#030710] text-white hover:bg-[#161f34]"
+                          : "bg-white text-[#030710] hover:bg-[#e5f4ff] shadow-[0_4px_18px_rgba(255,255,255,0.16)]"
+                      }`}
+                    >
+                      <span>Get Started</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </>
+                )}
+              </div>
 
-            {/* Mobile Menu Button */}
-            <button
-              type="button"
-              aria-label="Toggle Menu"
-              aria-expanded={mobileOpen}
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className={`lg:hidden p-2 rounded-lg border transition-colors ${SMOOTH_EASE} ${
-                isLightMode
-                  ? "border-[#cbd5e1] text-[#030710] bg-white"
-                  : "border-white/20 text-white bg-[#0d1322]/60"
-              }`}
-            >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+              {/* Mobile Menu Button */}
+              <button
+                type="button"
+                aria-label="Toggle Menu"
+                aria-expanded={mobileOpen}
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className={`lg:hidden p-2 rounded-full transition-colors ${SMOOTH_EASE} ${
+                  isLightMode
+                    ? "text-[#030710] hover:bg-[#030710]/[0.06]"
+                    : "text-white hover:bg-white/[0.08]"
+                }`}
+              >
+                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
           </nav>
 
-          {/* Single Unified Platform + Docs Mega Dropdown */}
+          {/* Refined Floating Mega Dropdown */}
           {openMenu === "platform" && (
             <div
               onMouseEnter={cancelCloseTimer}
               onMouseLeave={scheduleCloseMenu}
-              className="hidden lg:block absolute top-full left-0 right-0 pt-2 z-50"
+              className="hidden lg:block absolute top-full left-0 right-0 pt-3 z-50"
             >
               <div
-                className={`rounded-xl border p-5 shadow-2xl grid grid-cols-12 gap-6 backdrop-blur-2xl transition-colors ${SMOOTH_EASE} ${
+                className={`rounded-3xl border p-6 shadow-2xl grid grid-cols-12 gap-6 backdrop-blur-2xl transition-colors ${SMOOTH_EASE} ${
                   isLightMode
-                    ? "bg-white/95 border-[#cbd9e6] text-[#030710]"
-                    : "bg-[#0a0f1d]/95 border-[#2f4b68] text-[#e5f4ff]"
+                    ? "bg-white/95 border-[#030710]/10 text-[#030710]"
+                    : "bg-[#080e1c]/95 border-white/[0.12] text-[#e5f4ff]"
                 }`}
               >
                 <div className="col-span-8">
-                  <div className="font-mono text-[11px] uppercase tracking-widest mb-3 opacity-55">
+                  <div className="font-display text-[11px] font-semibold uppercase tracking-[0.18em] mb-3.5 opacity-50">
                     Platform &amp; Collective Intelligence
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -469,21 +432,21 @@ export function Navbar() {
                         key={p.href}
                         href={p.href}
                         onClick={() => setOpenMenu(null)}
-                        className={`p-3 rounded-lg border transition-all ${
+                        className={`p-3 rounded-2xl border transition-all ${
                           p.highlight
                             ? isLightMode
-                              ? "bg-[#f2faff] border-[#b2deff]/70 hover:border-[#006ddd]"
-                              : "bg-[#121c31]/85 border-[#7fc8ff]/35 hover:border-[#7fc8ff]"
+                              ? "bg-[#f5f9ff] border-[#006ddd]/15 hover:border-[#006ddd]/50"
+                              : "bg-white/[0.04] border-white/[0.08] hover:border-[#7fc8ff]/50 hover:bg-white/[0.07]"
                             : isLightMode
-                            ? "border-transparent hover:border-[#b2deff] hover:bg-[#f2faff]"
-                            : "border-transparent hover:border-[#2f4b68] hover:bg-[#161f34]"
+                            ? "border-transparent hover:bg-[#f5f9ff]"
+                            : "border-transparent hover:bg-white/[0.05]"
                         }`}
                       >
-                        <div className="font-mono text-[13px] font-medium flex items-center justify-between">
-                          {p.name}
-                          <ArrowUpRight className="w-3.5 h-3.5 opacity-50" />
+                        <div className="font-display text-[13.5px] font-medium flex items-center justify-between">
+                          <span>{p.name}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 opacity-45" />
                         </div>
-                        <p className="text-[12px] mt-0.5 opacity-70 leading-snug">{p.desc}</p>
+                        <p className="text-[12px] mt-0.5 opacity-65 leading-snug">{p.desc}</p>
                       </Link>
                     ))}
                   </div>
@@ -491,12 +454,12 @@ export function Navbar() {
 
                 <div
                   className={`col-span-4 border-l pl-6 flex flex-col justify-between ${
-                    isLightMode ? "border-[#dae1e6]" : "border-white/10"
+                    isLightMode ? "border-[#030710]/10" : "border-white/10"
                   }`}
                 >
                   <div>
-                    <div className="font-mono text-[11px] uppercase tracking-widest mb-3 opacity-55">
-                      Deep Technical Docs
+                    <div className="font-display text-[11px] font-semibold uppercase tracking-[0.18em] mb-3.5 opacity-50">
+                      Resources &amp; Docs
                     </div>
                     <div className="flex flex-col gap-1.5">
                       {QUICK_DOCS.map((d) => (
@@ -504,17 +467,15 @@ export function Navbar() {
                           key={d.href}
                           href={d.href}
                           onClick={() => setOpenMenu(null)}
-                          className={`p-2.5 rounded-lg border border-transparent transition-all ${
-                            isLightMode
-                              ? "hover:border-[#b2deff] hover:bg-[#f2faff]"
-                              : "hover:border-[#2f4b68] hover:bg-[#161f34]"
+                          className={`p-2.5 rounded-2xl transition-all ${
+                            isLightMode ? "hover:bg-[#f5f9ff]" : "hover:bg-white/[0.05]"
                           }`}
                         >
-                          <div className="font-mono text-[13px] font-medium flex items-center justify-between">
+                          <div className="font-display text-[13.5px] font-medium flex items-center justify-between">
                             <span>{d.name}</span>
                             <ArrowUpRight className="w-3.5 h-3.5 opacity-45" />
                           </div>
-                          <p className="text-[11.5px] mt-0.5 opacity-65">{d.desc}</p>
+                          <p className="text-[11.5px] mt-0.5 opacity-60">{d.desc}</p>
                         </Link>
                       ))}
                     </div>
@@ -528,13 +489,13 @@ export function Navbar() {
         {/* Adaptive Mobile Drawer */}
         {mobileOpen && (
           <div
-            className={`lg:hidden mt-2 rounded-xl border p-5 shadow-2xl max-h-[82vh] overflow-y-auto backdrop-blur-2xl transition-colors ${SMOOTH_EASE} ${
+            className={`lg:hidden mt-3 rounded-3xl border p-5 shadow-2xl max-h-[82vh] overflow-y-auto backdrop-blur-2xl pointer-events-auto transition-colors ${SMOOTH_EASE} ${
               isLightMode
-                ? "bg-white/95 border-[#cbd9e6] text-[#030710]"
-                : "bg-[#0a0f1d]/95 border-[#2f4b68] text-[#e5f4ff]"
+                ? "bg-white/95 border-[#030710]/10 text-[#030710]"
+                : "bg-[#080e1c]/95 border-white/[0.12] text-[#e5f4ff]"
             }`}
           >
-            <div className={`font-mono text-[11px] uppercase tracking-widest mb-2 ${isLightMode ? "text-[#006ddd]" : "text-[#7fc8ff]"}`}>
+            <div className={`font-display text-[11px] font-semibold uppercase tracking-[0.18em] mb-2.5 opacity-55`}>
               Platform
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
@@ -543,10 +504,10 @@ export function Navbar() {
                   key={p.href}
                   href={p.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`p-2.5 rounded-lg font-mono text-sm border ${
+                  className={`p-3 rounded-2xl font-display text-sm font-medium border ${
                     isLightMode
-                      ? "bg-[#f2faff] border-[#b2deff]/70 text-[#030710]"
-                      : "bg-[#121c31] border-white/10 text-[#e5f4ff]"
+                      ? "bg-[#f5f9ff] border-[#030710]/10 text-[#030710]"
+                      : "bg-white/[0.04] border-white/10 text-[#e5f4ff]"
                   }`}
                 >
                   {p.name}
@@ -554,37 +515,35 @@ export function Navbar() {
               ))}
             </div>
 
-            <div className={`font-mono text-[11px] uppercase tracking-widest mb-2 ${isLightMode ? "text-[#006ddd]" : "text-[#7fc8ff]"}`}>
+            <div className={`font-display text-[11px] font-semibold uppercase tracking-[0.18em] mb-2.5 opacity-55`}>
               Learn &amp; Pricing
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
               <Link
                 href="/#how-it-works"
                 onClick={() => setMobileOpen(false)}
-                className={`p-2.5 rounded-lg font-mono text-sm ${
-                  isLightMode ? "bg-[#f8fafc] text-[#030710]" : "bg-[#161f34]/70 text-[#e5f4ff]"
+                className={`p-3 rounded-2xl font-display text-sm ${
+                  isLightMode ? "bg-[#f8fafc] text-[#030710]" : "bg-white/[0.04] text-[#e5f4ff]"
                 }`}
               >
-                Watch Product Video
+                How It Works
               </Link>
               <Link
                 href="/pricing"
                 onClick={() => setMobileOpen(false)}
-                className={`p-2.5 rounded-lg font-mono text-sm font-semibold border ${
-                  isLightMode
-                    ? "bg-[#e5f4ff] border-[#006ddd]/40 text-[#006ddd]"
-                    : "bg-[#006ddd]/20 border-[#7fc8ff]/40 text-[#7fc8ff]"
+                className={`p-3 rounded-2xl font-display text-sm font-semibold ${
+                  isLightMode ? "bg-[#eef6ff] text-[#006ddd]" : "bg-white/[0.08] text-white"
                 }`}
               >
-                Pricing (2× Lower · From $79)
+                Pricing · From $79/mo
               </Link>
               {QUICK_DOCS.map((d) => (
                 <Link
                   key={d.href}
                   href={d.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`p-2.5 rounded-lg font-mono text-sm ${
-                    isLightMode ? "bg-[#f8fafc] text-[#030710]" : "bg-[#161f34]/60 text-[#cce9ff]"
+                  className={`p-3 rounded-2xl font-display text-sm ${
+                    isLightMode ? "bg-[#f8fafc] text-[#030710]" : "bg-white/[0.04] text-[#cce9ff]"
                   }`}
                 >
                   {d.name}
@@ -593,8 +552,8 @@ export function Navbar() {
             </div>
 
             <div
-              className={`flex flex-wrap gap-3 pt-3 border-t ${
-                isLightMode ? "border-[#dae1e6]" : "border-white/15"
+              className={`flex flex-wrap gap-3 pt-4 border-t ${
+                isLightMode ? "border-[#030710]/10" : "border-white/10"
               }`}
             >
               {user ? (
@@ -602,14 +561,14 @@ export function Navbar() {
                   <Link
                     href="/dashboard"
                     onClick={() => setMobileOpen(false)}
-                    className={isLightMode ? "btn-primary-light flex-1" : "btn-primary-dark flex-1"}
+                    className="inline-flex items-center justify-center gap-2 flex-1 rounded-full bg-white text-[#030710] py-2.5 px-5 font-display text-sm font-semibold"
                   >
-                    Dashboard ({user.plan})
+                    Dashboard
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className={isLightMode ? "btn-secondary-light flex-1" : "btn-secondary-dark flex-1"}
+                    className="inline-flex items-center justify-center flex-1 rounded-full border border-white/15 py-2.5 px-5 font-display text-sm"
                   >
                     Log out
                   </button>
@@ -619,16 +578,16 @@ export function Navbar() {
                   <Link
                     href="/login"
                     onClick={() => setMobileOpen(false)}
-                    className={isLightMode ? "btn-secondary-light flex-1" : "btn-secondary-dark flex-1"}
+                    className="inline-flex items-center justify-center flex-1 rounded-full border border-white/15 py-2.5 px-5 font-display text-sm"
                   >
                     Sign in
                   </Link>
                   <Link
                     href="/pricing"
                     onClick={() => setMobileOpen(false)}
-                    className={isLightMode ? "btn-primary-light flex-1" : "btn-primary-dark flex-1"}
+                    className="inline-flex items-center justify-center flex-1 rounded-full bg-white text-[#030710] py-2.5 px-5 font-display text-sm font-semibold"
                   >
-                    Start from $79/mo
+                    Get Started
                   </Link>
                 </>
               )}
