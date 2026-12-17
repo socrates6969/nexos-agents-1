@@ -11,7 +11,7 @@ const HERO_SCENES = [
     index: "01",
     label: "Einstein",
     caption: "Relativistic velocity · Reflex Cache & Ephemeral Harnesses",
-    position: "object-[74%_center]",
+    position: "object-[72%_8%]",
   },
   {
     id: "newton",
@@ -19,7 +19,7 @@ const HERO_SCENES = [
     index: "02",
     label: "Newton",
     caption: "Precision orchestration · Swarms & Quadratic Hive-Minds",
-    position: "object-center",
+    position: "object-[50%_24%]",
   },
   {
     id: "founders",
@@ -27,7 +27,7 @@ const HERO_SCENES = [
     index: "03",
     label: "Pioneers",
     caption: "Frontier routing · Claude, Gemini & GPT as one",
-    position: "object-[70%_center]",
+    position: "object-[70%_18%]",
   },
 ];
 
@@ -52,25 +52,19 @@ const ENTERPRISE_LOGOS = [
 
 export function HeroArtCarousel() {
   const [activeIdx, setActiveIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
 
-  // Resets clean 6.5s interval whenever the user selects a scene or pauses on hover
+  // Shifts automatically every 5 seconds: Einstein -> Newton -> Pioneers
   useEffect(() => {
-    if (paused) return;
-    const id = setTimeout(() => {
+    const id = window.setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % HERO_SCENES.length);
-    }, 6500);
-    return () => clearTimeout(id);
-  }, [activeIdx, paused]);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, []);
 
   return (
     <section className="relative bg-[#030710] text-[#e5f4ff] pt-[108px] sm:pt-[116px] pb-0 overflow-hidden">
       {/* FULL-BLEED MONOCHROME CYCLING ART HERO — Preserving Einstein, Newton & Pioneers */}
-      <div
-        className="relative isolate min-h-[580px] lg:min-h-[650px] flex flex-col justify-center overflow-hidden"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-      >
+      <div className="relative isolate min-h-[600px] lg:min-h-[680px] flex flex-col justify-center overflow-hidden">
         {HERO_SCENES.map((scene, i) => {
           const isActive = i === activeIdx;
           const isNewton = scene.id === "newton";
@@ -86,21 +80,21 @@ export function HeroArtCarousel() {
               <img
                 src={scene.src}
                 alt={scene.caption}
-                className={`w-full h-full object-cover grayscale contrast-[1.08] ${
-                  isNewton ? "brightness-[0.94]" : "brightness-[0.88]"
-                } transition-transform duration-[7000ms] ease-out ${
+                className={`w-full h-full object-cover origin-top grayscale contrast-[1.08] ${
+                  isNewton ? "brightness-[0.94]" : "brightness-[0.92]"
+                } transition-transform duration-[5000ms] ease-out ${
                   scene.position
-                } ${isActive ? "scale-[1.04]" : "scale-100"}`}
+                } ${isActive ? "scale-[1.02]" : "scale-100"}`}
               />
-              {/* Valid Tailwind v3 atmospheric readability scrims — keeps right-side art luminous & typography WCAG AAA */}
+              {/* Valid Tailwind v3 atmospheric readability scrims — keeps right-side art luminous & faces fully visible */}
               <div
                 className={`absolute inset-0 ${
                   isNewton
                     ? "bg-gradient-to-r from-[#030710]/85 via-[#030710]/45 to-transparent"
-                    : "bg-gradient-to-r from-[#030710]/90 via-[#030710]/50 to-[#030710]/10"
+                    : "bg-gradient-to-r from-[#030710]/90 via-[#030710]/45 to-transparent"
                 }`}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#030710] via-[#030710]/15 to-[#030710]/40" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#030710] via-transparent to-transparent" />
             </div>
           );
         })}
